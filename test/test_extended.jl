@@ -24,6 +24,18 @@
     richer = argmax([B[last(x.links[k])] for k in k3])
     @test du[ia + k3[richer]] > 0
 
+    # efforts keep their sum even off the simplex and when avoidance makes the mean value negative
+    # (unnormalised, the sum then diverges at rate G |ḡ|)
+    tox = Pollutant(; uptake = fill(0.2, S), depuration = fill(0.005, S), sensitivity = fill(1.0, S),
+                    decay = 0.0, load = 0.0, peak = 0.0, width = 1.0)
+    xa = ExtendedATN(m; adaptation = 30.0, pollutant = tox, avoidance = true)
+    ua = initial_state(xa, B)
+    _, _, iaa, iea = FoodWebDynamics.offsets(xa)
+    ua[iaa .+ k3] .= [0.7, 0.4]                         # sum 1.1
+    ua[(iea + 2):end] .= 0.5 .* B                       # heavy body burdens: every prey costs more than it gives
+    dua = extended_rhs!(zeros(length(ua)), ua, xa, 0.0)
+    @test sum(dua[iaa .+ k3]) ≈ 0 atol = 1e-12
+
     # pollutant bookkeeping: with full retention, no depuration, no decay and no mortality, the
     # total body burden changes only by uptake from the environment
     p = Pollutant(; uptake = fill(0.2, S), depuration = zeros(S), sensitivity = zeros(S), assimilation = 1.0,

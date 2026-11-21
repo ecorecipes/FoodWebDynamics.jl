@@ -72,7 +72,12 @@ keeps diets fixed) and/or a [`Pollutant`](@ref). Foraging effort follows energy 
 effort, `g = e_r × gain`. With `avoidance = true` it also counts the toxic cost of the pollutant
 in the prey: `g = gain × (e_r − f C_r γ_c/ρ_c)`. Here `f C_r` is the pollutant ingested per unit
 food, and `γ_c/ρ_c` the mortality a unit of internal pollutant causes over its residence time
-`1/ρ_c`. This is a modelling choice made here, not taken from a publication. The state is `[B; N; α; E; P]`:
+`1/ρ_c`. This is a modelling choice made here, not taken from a publication.
+
+Efforts follow the replicator equation `dα_k/dt = G α_k (g_k − ḡ)` with `ḡ = Σ α_j g_j / Σ α_j`, so
+each consumer's efforts keep their sum exactly. (Without the division the sum is conserved only on
+the simplex, which is unstable when `ḡ < 0`: with avoidance, a heavily contaminated diet makes
+the mean value negative and rounding errors grow at rate `G |ḡ|`.) The state is `[B; N; α; E; P]`:
 
 - `B`: species biomasses;
 - `N`: nutrients, for [`NutrientGrowth`](@ref);
@@ -143,7 +148,7 @@ function extended_rhs!(du, u, x::ExtendedATN, t)
         for (k, r) in enumerate(res)
             den += φ(k) * m.denominator[c, r] * Bq(r)
         end
-        avg = z
+        avg, tot = z, z
         for (k, r) in enumerate(res)
             perunit = m.rate[c] * n * m.numerator[c, r] * Bq(r) / den      # gain per unit effort and biomass
             flux = φ(k) / n * perunit * u[c]
@@ -160,9 +165,11 @@ function extended_rhs!(du, u, x::ExtendedATN, t)
                 end
                 du[ia + l + k] = g                                      # completed below
                 avg += max(u[ia + l + k], z) * g
+                tot += max(u[ia + l + k], z)
             end
         end
         if adaptive(x)
+            tot > 0 && (avg /= tot)                     # the mean value per unit effort
             for k in 1:n
                 du[ia + l + k] = x.adaptation * max(u[ia + l + k], z) * (du[ia + l + k] - avg)
             end
@@ -192,14 +199,17 @@ to_ode_problem(x::ExtendedATN, u0::AbstractVector, tspan) =
     ODEProblem(ODEFunction((du, u, p, t) -> extended_rhs!(du, u, p, t)), Vector{Float64}(u0), tspan, x)
 
 """
-    simulate(x::ExtendedATN, u0, tspan; saveat = [], reltol = 1e-8, abstol = 1e-10)
+    simulate(x::ExtendedATN, u0, tspan; saveat = [], reltol = 1e-8, abstol = 1e-10, alg = Tsit5())
 
 Integrate an extended ATN with extinctions: a species whose biomass falls below its threshold is
 removed (with its body burden). Works on a copy of the model and returns `(solution, model)`;
-`model.base.alive` gives the survivors.
+`model.base.alive` gives the survivors. An integration that stops early (instability, `maxiters`)
+throws an error rather than returning a partial solution. `alg` is any OrdinaryDiffEq solver; fast adaptive foraging
+(large `adaptation`) makes the system stiff, where an implicit solver such as `Rodas5P()` is
+needed.
 """
 function simulate(x::ExtendedATN, u0::AbstractVector, tspan; saveat = Float64[], reltol::Real = 1e-8,
-                  abstol::Real = 1e-10)
+                  abstol::Real = 1e-10, alg = Tsit5())
     y = ExtendedATN(copy(x.base), x.links, x.adaptation, x.pollutant, x.avoidance)
     m = y.base
     S, _, _, ie = offsets(y)
@@ -214,8 +224,11 @@ function simulate(x::ExtendedATN, u0::AbstractVector, tspan; saveat = Float64[],
         end
     end
     stops = y.pollutant === nothing ? Float64[] : [y.pollutant.peak]
-    sol = SciMLBase.solve(to_ode_problem(y, u0, tspan), Tsit5();
+    sol = SciMLBase.solve(to_ode_problem(y, u0, tspan), alg;
                           callback = DiscreteCallback((u, t, i) -> dying(u), extinguish!), saveat = saveat,
                           reltol = reltol, abstol = abstol, tstops = stops)
+    SciMLBase.successful_retcode(sol) ||
+        error("the integration of the extended ATN stopped early (retcode $(sol.retcode)); the survivors " *
+              "are not defined")
     return sol, y
 end

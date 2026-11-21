@@ -2,7 +2,8 @@
 #
 # Every combination of web, strategy, adaptation rate G and pulse load is run once; the
 # results are written to adaptation_sweep.csv, which the vignette reads. The full sweep takes
-# about an hour with 4 threads, so it is not rerun at render time.
+# a few minutes, so it is not rerun at render time. (Before the replicator mean was normalised,
+# fast avoidance diverged and the sweep took over an hour.)
 #
 #   cd vignettes && julia -t 4 --gcthreads=1 --project=. 01_pollution/adaptation_sweep.jl
 #
@@ -38,7 +39,7 @@ function sweep_web(seed, G, avoid, loads)
 end
 
 const LOADS = [0.0, 0.002, 0.005, 0.01, 0.02, 0.05]
-const RATES = [0.1, 0.3, 1.0, 3.0, 10.0]
+const RATES = [0.1, 0.3, 1.0, 3.0, 10.0, 30.0]
 const WEBS = 1:6
 
 configs = vcat([("fixed", 0.0, false)],

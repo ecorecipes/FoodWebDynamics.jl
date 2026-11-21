@@ -142,10 +142,10 @@ end
 
     Hill 1.2  fixed                1.00  0.64  0.48  0.27  0.19
     Hill 1.2  adaptive             1.00  0.69  0.48  0.27  0.15
-    Hill 1.2  adaptive, avoiding   1.00  0.60  0.37  0.26  0.06
+    Hill 1.2  adaptive, avoiding   1.00  0.60  0.37  0.27  0.07
     Hill 2.0  fixed                1.00  0.64  0.49  0.31  0.22
     Hill 2.0  adaptive             1.00  0.66  0.49  0.31  0.19
-    Hill 2.0  adaptive, avoiding   1.00  0.69  0.51  0.27  0.05
+    Hill 2.0  adaptive, avoiding   1.00  0.69  0.51  0.27  0.08
 
 ## Reading the results
 
@@ -165,10 +165,10 @@ With these seeds and parameters, the table above shows the following.
 - **Avoiding contaminated prey cuts both ways.** At small loads it is
   neutral or slightly protective (with a type III response, 0.69 and
   0.51 against 0.64 and 0.49). At the largest load it is strongly
-  harmful (0.05–0.06 against 0.19–0.22): every prey is contaminated, so
+  harmful (0.07–0.08 against 0.19–0.22): every prey is contaminated, so
   a consumer that avoids them starves. This is at adaptation rate G = 1;
-  the next section shows that faster adaptation changes the picture at
-  heavy loads.
+  the next section shows that faster adaptation makes it worse, not
+  better.
 - **The Hill exponent matters little here.** A type III response
   (exponent 2) raises persistence slightly at the larger loads (0.31 and
   0.22 against 0.27 and 0.19 with fixed diets).
@@ -177,16 +177,16 @@ With these seeds and parameters, the table above shows the following.
 
 The adaptation rate G sets how quickly foraging effort follows the value
 of each prey. It multiplies the replicator equation, dα/dt = G α (g −
-ḡ). Here g is the value of a prey per unit effort and ḡ its
-effort-weighted mean across the consumer’s prey. The sweep below repeats
-the experiment above (Hill exponent 1.2, the same six webs) for G from
-0.1 to 10, with loads up to 0.05.
+ḡ). Here g is the value of a prey per unit effort and ḡ = Σ α g / Σ α
+its effort-weighted mean across the consumer’s prey. Dividing by Σ α
+keeps the efforts’ sum exactly; without it, the sum is stable only while
+ḡ \> 0, and avoidance of a heavily contaminated diet makes ḡ negative.
+The sweep below repeats the experiment above (Hill exponent 1.2, the
+same six webs) for G from 0.1 to 30, with loads up to 0.05.
 
-Each pulse with fast avoidance can take many minutes to integrate, so
-the sweep is run once by `01_pollution/adaptation_sweep.jl`, which
-writes `adaptation_sweep.csv`. The full sweep took about 75 minutes with
-4 threads. The code below only reads and summarises that file. At G = 30
-the integration became numerically unstable, so that rate is left out.
+The sweep is run once by `01_pollution/adaptation_sweep.jl`, which
+writes `adaptation_sweep.csv` (about 6 minutes with 6 threads). The code
+below only reads and summarises that file.
 
 ``` julia
 csv = isfile("adaptation_sweep.csv") ? "adaptation_sweep.csv" : joinpath("01_pollution", "adaptation_sweep.csv")
@@ -233,13 +233,15 @@ end
     adaptive      1    1.00   0.48   0.27   0.15   0.00   0.00
     adaptive      3    1.00   0.47   0.27   0.16   0.00   0.00
     adaptive     10    1.00   0.48   0.27   0.17   0.00   0.00
+    adaptive     30    1.00   0.49   0.27   0.16   0.00   0.00
     avoiding    0.1    1.00   0.44   0.27   0.10   0.00   0.00
     avoiding    0.3    1.00   0.40   0.27   0.08   0.00   0.00
-    avoiding      1    1.00   0.37   0.26   0.06   0.00   0.00
-    avoiding      3    1.00   0.33   0.28   0.16   0.11   0.19
-    avoiding     10    1.00   0.28   0.28   0.13   0.16   0.18
+    avoiding      1    1.00   0.37   0.27   0.07   0.00   0.00
+    avoiding      3    1.00   0.33   0.27   0.07   0.00   0.00
+    avoiding     10    1.00   0.29   0.27   0.07   0.00   0.00
+    avoiding     30    1.00   0.28   0.27   0.07   0.00   0.00
 
-At the heavy loads, it matters which webs persist:
+At the heavy loads, fast avoidance keeps no species in any web:
 
 ``` julia
 for G in rates[rates .>= 3], L in sweep_loads[sweep_loads .>= 0.02]
@@ -248,51 +250,46 @@ for G in rates[rates .>= 3], L in sweep_loads[sweep_loads .>= 0.02]
 end
 ```
 
-    avoiding, G = 3.0, load 0.02: species persisting in webs 1–6 = [12, 0, 8, 0, 0, 0]
-    avoiding, G = 3.0, load 0.05: species persisting in webs 1–6 = [14, 0, 11, 0, 9, 0]
-    avoiding, G = 10.0, load 0.02: species persisting in webs 1–6 = [11, 0, 9, 0, 0, 9]
-    avoiding, G = 10.0, load 0.05: species persisting in webs 1–6 = [13, 0, 10, 0, 10, 0]
+    avoiding, G = 3.0, load 0.02: species persisting in webs 1–6 = [0, 0, 0, 0, 0, 0]
+    avoiding, G = 3.0, load 0.05: species persisting in webs 1–6 = [0, 0, 0, 0, 0, 0]
+    avoiding, G = 10.0, load 0.02: species persisting in webs 1–6 = [0, 0, 0, 0, 0, 0]
+    avoiding, G = 10.0, load 0.05: species persisting in webs 1–6 = [0, 0, 0, 0, 0, 0]
+    avoiding, G = 30.0, load 0.02: species persisting in webs 1–6 = [0, 0, 0, 0, 0, 0]
+    avoiding, G = 30.0, load 0.05: species persisting in webs 1–6 = [0, 0, 0, 0, 0, 0]
 
 What the sweep shows, again for six webs only:
 
 - **The speed of energy-only adaptation does not matter.** At every
   rate, persistence stays within 0.04 of fixed diets at every load.
   Every species is lost at loads of 0.02 and above.
-- **Avoidance has a threshold in speed.** Slow avoidance (G = 0.1–1) is
-  harmful, and more so the faster it is. At a load of 0.01, persistence
-  falls from 0.19 with fixed diets to 0.10, 0.08 and 0.06. Fast
-  avoidance (G = 3 and 10) is the only strategy under which any species
-  survive the heavy pulses: 0.11–0.19 at loads of 0.02 and 0.05, where
-  every other strategy loses every species.
-- **The rescue is all or nothing, and depends on the web.** At heavy
-  loads, two or three of the six webs keep 8–14 species under fast
-  avoidance, and the rest lose all of them. Webs 1 and 3 are always
-  among the survivors. The mean is not a typical outcome.
-- **Fast avoidance costs species under light pulses.** At a load of
-  0.002, 0.33 (G = 3) and 0.28 (G = 10) of species persist, against 0.48
-  with fixed diets.
-- **Under fast avoidance, persistence does not fall steadily with the
-  load.** Most of the surviving webs keep more species at a load of 0.05
-  than at 0.01; web 1, for example, keeps 3 species at 0.01 and 13–14 at
-  0.05. One possible reason, not tested here, is that a heavy pulse
-  contaminates prey quickly enough for consumers to switch before the
-  toxic mortality builds up, while a moderate pulse does not.
+- **Avoidance costs species, more so the faster it is.** At a load of
+  0.002, persistence falls from 0.48 with fixed diets to 0.44, 0.40,
+  0.37, 0.33, 0.29 and 0.28 as G rises from 0.1 to 30. At a load of 0.01
+  it is 0.07–0.10 against 0.19.
+- **No strategy survives the heavy pulses.** At loads of 0.02 and 0.05
+  every web loses every species, at every rate.
+- **At a load of 0.005 the strategies do not differ:** every one keeps
+  0.27 of species.
+
+An earlier version of this sweep, before ḡ was divided by Σ α, reported
+that fast avoidance kept species in some webs under heavy pulses. Those
+runs had diverged: the efforts grew to about 1e305 and the integration
+stopped, and the species alive at that moment were counted as survivors.
+`simulate` now throws when an integration stops early.
 
 ## Summary
 
 These results hold for this model and these illustrative parameters.
 Energy-driven adaptive foraging does not change persistence at any speed
-tried. Avoiding contaminated prey helps only when it is fast and the
-pulse is heavy, and then only in some webs; it costs species under light
-pulses. Overall, adaptive foraging does not robustly foster stability
-here. This differs from the claim of the FoodWebs.jl manuscript
-(“Adaptive foraging fosters food web stability in environments disturbed
-by bioaccumulative pollutants”). That manuscript is not yet published
-and its code has no licence, so its exact equations could not be
-compared. Plausible reasons for the difference are how foraging fitness
-is defined and whether the pollutant enters at the base or through the
-environment for every species. The time scale of adaptation matters, but
-only for avoidance. With six webs, the standard error of a mean share is
-up to about 0.09. Larger ensembles would be needed to resolve
-differences smaller than about 0.1, and to find which features of a web
-decide whether fast avoidance rescues it.
+tried. Avoiding contaminated prey never helps and costs more species the
+faster consumers adapt. Overall, adaptive foraging does not foster
+stability here. This differs from the claim of the FoodWebs.jl
+manuscript (“Adaptive foraging fosters food web stability in
+environments disturbed by bioaccumulative pollutants”). That manuscript
+is not yet published and its code has no licence, so its exact equations
+could not be compared. Plausible reasons for the difference are how
+foraging fitness is defined and whether the pollutant enters at the base
+or through the environment for every species. The time scale of
+adaptation matters only for avoidance, where faster is worse. With six
+webs, the standard error of a mean share is up to about 0.09, so larger
+ensembles would be needed to resolve differences smaller than about 0.1.
