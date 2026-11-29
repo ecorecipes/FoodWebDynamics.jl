@@ -26,8 +26,8 @@ function reaction_network(model::FoodWebModel, B = nothing; name::Symbol = :food
     end
     for c in idx
         res = [j for j in model.resources[c] if model.alive[j]]
-        isempty(res) && continue
-        w = 1 / length(res)
+        w = model.w[c]
+        (isempty(res) || w <= 0) && continue
         D = 1 + sum(w * model.attack[c, j] * model.handling[c, j] * sp(j)^(1 + q) for j in res)
         for j in res
             F = w * model.attack[c, j] * sp(j)^(1 + q) / (model.mass[c] * D)
