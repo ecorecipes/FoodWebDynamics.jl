@@ -85,3 +85,32 @@ Pollutant
 release
 allometric_pollutant
 ```
+
+## Open composable ATN layers
+
+```@docs
+ATNLayer
+LayeredATN
+biomass_layer
+foraging_layer
+toxicokinetics_layer
+compose_layers
+⊕
+layer_rhs!
+layered_rhs!
+state_layout
+read_ports
+write_ports
+open_ports
+isclosed
+```
+
+## Linearisation and qualitative/matrix extensions
+
+```@docs
+linearise
+flux_matrix
+community_jacobian
+sign_diagram
+trophic_quotient_naturality
+```

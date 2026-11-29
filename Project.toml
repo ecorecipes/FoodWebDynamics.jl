@@ -17,17 +17,25 @@ StructuredPopulationCore = "33358fd2-7d60-4541-bded-caea801370e0"
 
 [weakdeps]
 Catalyst = "479239e8-5488-4da2-87a7-35f2df7eef83"
+CausalLoopDiagrams = "a1d5c0e2-9b47-4e3a-8f61-3c2d6b8e7f10"
+CommunityMatrices = "3505f67d-a59f-4cd0-9f89-8c0896458498"
 
 [extensions]
 FoodWebDynamicsCatalystExt = "Catalyst"
+FoodWebDynamicsCausalLoopDiagramsExt = "CausalLoopDiagrams"
+FoodWebDynamicsCommunityMatricesExt = "CommunityMatrices"
 
 [sources]
+CausalLoopDiagrams = {url = "https://github.com/ecorecipes/CausalLoopDiagrams.jl"}
+CommunityMatrices = {url = "https://github.com/ecorecipes/CommunityMatrices.jl"}
 ResilienceCore = {url = "https://github.com/ecorecipes/ResilienceCore.jl"}
 StructuredPopulationCore = {url = "https://github.com/ecorecipes/ProjectionModels.jl"}
 
 [compat]
-CSV = "1.3.0"
+CSV = "0.10, 1"
 Catalyst = "17"
+CausalLoopDiagrams = "0.1"
+CommunityMatrices = "0.1"
 DataFrames = "1.8.3"
 ForwardDiff = "0.10, 1"
 LinearAlgebra = "1"
@@ -40,8 +48,10 @@ StructuredPopulationCore = "0.1"
 julia = "1.13"
 
 [extras]
+CausalLoopDiagrams = "a1d5c0e2-9b47-4e3a-8f61-3c2d6b8e7f10"
+CommunityMatrices = "3505f67d-a59f-4cd0-9f89-8c0896458498"
 DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Test", "DelimitedFiles"]
+test = ["Test", "DelimitedFiles", "CommunityMatrices", "CausalLoopDiagrams"]

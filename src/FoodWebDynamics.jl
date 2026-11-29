@@ -25,19 +25,24 @@ using SciMLBase: SciMLBase, ODEFunction, ODEProblem, DiscreteCallback
 using Statistics: mean
 using ForwardDiff: ForwardDiff
 using ResilienceCore: ResilienceCore
-import ResilienceCore: richness, jacobian, state, present_species, with_mortality, without_species
+import ResilienceCore: richness, jacobian, state, present_species, with_mortality, without_species,
+                       linearise, derivation_events, derivation_ledger
 import StructuredPopulationCore: to_ode_problem
 
 export FoodWeb, niche_model, richness, connectance, isbasal, trophic_levels
 export BioenergeticParameters, AllometricExponents, draw_exponents, FoodWebModel, kill!, set_mortality!, rhs!,
        jacobian!, jacobian
 export SteadyStateOptions, settle!, polish!, consumers, isolated_plants, Community, biomass, assemble_community
-export state, present_species, with_mortality, without_species, PERTURBATION_STEADY
+export state, present_species, with_mortality, without_species, linearise, derivation_events, derivation_ledger,
+       PERTURBATION_STEADY
 export ObservedWeb, read_gateway, trophic_species, relative_masses
 export reaction_network
 export ATNModel, ATNCommunity, PlantGrowth, LogisticGrowth, NutrientGrowth, atn_rhs!, steady_state!, steady_community,
        scaled_atn, unscaled_atn, nutrient_atn, arrhenius, link_strength, lmatrix_web, to_ode_problem
 export Pollutant, release, allometric_pollutant, ExtendedATN, initial_state, extended_rhs!, simulate
+export ATNLayer, LayeredATN, biomass_layer, foraging_layer, toxicokinetics_layer, compose_layers, ⊕,
+       layer_rhs!, layered_rhs!, state_layout, read_ports, write_ports, open_ports, isclosed
+export flux_matrix, community_jacobian, sign_diagram, trophic_quotient_naturality
 
 include("niche.jl")
 include("bioenergetic.jl")
@@ -46,6 +51,8 @@ include("community.jl")
 include("gateway.jl")
 include("atn.jl")
 include("extended.jl")
+include("layers.jl")
+include("resilience.jl")
 
 """
     reaction_network(model::FoodWebModel, B = nothing; name = :foodweb)
@@ -63,5 +70,56 @@ one species `Bᵢ` per living population, and the reactions are:
 Its ODEs are those of [`rhs!`](@ref), and its symbolic Jacobian equals [`jacobian!`](@ref).
 """
 function reaction_network end
+
+"""
+    flux_matrix(model, B; meta = nothing, living_only = true) -> CommunityMatrices.FluxMatrix
+    flux_matrix(c::Union{Community,ATNCommunity}; meta = nothing, living_only = true) -> CommunityMatrices.FluxMatrix
+
+Pairwise biomass/energy feeding flux matrix `F` (`F[i, j]` is the rate at which consumer `i`
+removes biomass of resource `j`) wrapped as a `CommunityMatrices.FluxMatrix` with full
+`MatrixMetadata` (requires `using CommunityMatrices`).
+"""
+function flux_matrix end
+
+"""
+    community_jacobian(model, eq; meta = nothing, living_only = true, t = 0.0) -> CommunityMatrices.Jacobian
+    community_jacobian(c::Union{Community,ATNCommunity}; meta = nothing) -> CommunityMatrices.Jacobian
+
+Wrap [`linearise`](@ref)`(model, eq)` as a typed `CommunityMatrices.Jacobian` carrying
+`MatrixMetadata` (requires `using CommunityMatrices`).
+"""
+function community_jacobian end
+
+"""
+    sign_diagram(model, eq; atol = 1e-10, taxa = nothing, living_only = true, t = 0.0) -> CausalLoopDiagram
+    sign_diagram(c::Union{Community,ATNCommunity}; atol = 1e-10, taxa = nothing) -> CausalLoopDiagram
+    sign_diagram(web::FoodWeb; taxa = nothing) -> CausalLoopDiagram
+    sign_diagram(w::ObservedWeb) -> CausalLoopDiagram
+
+Extract a `CausalLoopDiagrams.CausalLoopDiagram` from the linearised Jacobian of a food-web model
+at `eq` or from a structural feeding web (requires `using CausalLoopDiagrams`). Entry `(i, j)` of
+the Jacobian (`∂(duᵢ/dt)/∂uⱼ`) becomes a link from factor `j` to factor `i`.
+"""
+function sign_diagram end
+
+"""
+    trophic_quotient_naturality(model, eq; atol = 1e-10, taxa = nothing, groups = nothing,
+                                living_only = true)
+    trophic_quotient_naturality(c::Union{Community,ATNCommunity}; atol = 1e-10, taxa = nothing)
+    trophic_quotient_naturality(w::ObservedWeb)
+    trophic_quotient_naturality(web::FoodWeb; taxa = nothing)
+
+Check whether qualitative sign extraction ([`sign_diagram`](@ref)) commutes with trophic-species
+quotienting ([`trophic_species`](@ref)) via `ResilienceCore.check_naturality` (requires
+`using CausalLoopDiagrams`).
+
+Compares `CausalLoopDiagrams.coarsen(sign_diagram(model, eq), trophic_map)` (extract signs first,
+then push forward in the `Polarity` rig) against `sign_diagram` of the equilibrium-weighted
+trophic-lumped Jacobian `L * J * W` (or lumped feeding web). Returns a named tuple carrying both
+`strict_report` (`exact::Bool`) and `lax_report` (`lax::Bool`, checking `lumped_sign ⊑ coarsened_sign`
+in the `Polarity` subset order), together with `ambiguous_links`, `fine_diagram`,
+`coarsened_diagram`, `lumped_diagram`, `trophic_map`, `groups`, and `comparison`.
+"""
+function trophic_quotient_naturality end
 
 end

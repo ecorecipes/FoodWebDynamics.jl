@@ -73,24 +73,13 @@ function read_gateway(path::AbstractString; detritus::Symbol = :basal)
     return out
 end
 
-"""
-    trophic_species(w::ObservedWeb)
-
-Aggregate taxa with identical prey and identical predators (and the same living status) into
-trophic species, the unit with which Williams & Martinez (2000) compared the niche model with
-observed webs. Repeat until no two nodes share both sets (merging can make further nodes
-identical). A trophic species' name joins its taxa with `" | "`, its mass is the geometric mean
-of its taxa's recorded masses, and its metabolic type is that of its first taxon.
-
-In the bioenergetic model, taxa with the same links and trophic level get identical parameters.
-If two of them survive, the equilibrium is neutral (the Jacobian has an eigenvalue 0), so
-observed webs must be aggregated before computing the stability metrics.
-"""
-function trophic_species(w::ObservedWeb)
-    groups = [[i] for i in eachindex(w.taxa)]
-    A = w.web.A
+function _trophic_groups(web::FoodWeb, living::AbstractVector{Bool} = trues(richness(web)))
+    S = richness(web)
+    length(living) == S || throw(ArgumentError("living has $(length(living)) entries for $S species"))
+    groups = [[i] for i in 1:S]
+    A = web.A
     while true
-        sig = [(A[i, :], A[:, i], w.living[g[1]]) for (i, g) in zip(axes(A, 1), groups)]
+        sig = [(A[i, :], A[:, i], living[g[1]]) for (i, g) in zip(axes(A, 1), groups)]
         keys_ = unique(sig)
         length(keys_) == length(sig) && break
         k = Dict(s => j for (j, s) in enumerate(keys_))
@@ -105,8 +94,26 @@ function trophic_species(w::ObservedWeb)
         end
         A, groups = B, new
     end
+    return FoodWeb(A), groups
+end
+
+"""
+    trophic_species(w::ObservedWeb)
+
+Aggregate taxa with identical prey and identical predators (and the same living status) into
+trophic species, the unit with which Williams & Martinez (2000) compared the niche model with
+observed webs. Repeat until no two nodes share both sets (merging can make further nodes
+identical). A trophic species' name joins its taxa with `" | "`, its mass is the geometric mean
+of its taxa's recorded masses, and its metabolic type is that of its first taxon.
+
+In the bioenergetic model, taxa with the same links and trophic level get identical parameters.
+If two of them survive, the equilibrium is neutral (the Jacobian has an eigenvalue 0), so
+observed webs must be aggregated before computing the stability metrics.
+"""
+function trophic_species(w::ObservedWeb)
+    web_q, groups = _trophic_groups(w.web, w.living)
     gmean(v) = (k = filter(!isnan, v); isempty(k) ? NaN : exp(mean(log.(k))))
-    return ObservedWeb(w.name, w.ecosystem, FoodWeb(A), [join(w.taxa[g], " | ") for g in groups],
+    return ObservedWeb(w.name, w.ecosystem, web_q, [join(w.taxa[g], " | ") for g in groups],
                        [gmean(w.mass[g]) for g in groups], BitVector([w.living[g[1]] for g in groups]),
                        [w.metabolic_type[g[1]] for g in groups])
 end
