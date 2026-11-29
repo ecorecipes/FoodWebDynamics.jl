@@ -24,6 +24,8 @@ using Random: Random, AbstractRNG
 using SciMLBase: SciMLBase, ODEFunction, ODEProblem, DiscreteCallback
 using Statistics: mean
 using ForwardDiff: ForwardDiff
+using EcologicalInterfaces: EcologicalInterfaces, NoIntervention
+import EcologicalInterfaces: simulate
 using ResilienceCore: ResilienceCore
 import ResilienceCore: richness, jacobian, state, present_species, with_mortality, without_species,
                        linearise, derivation_events, derivation_ledger
@@ -53,6 +55,7 @@ include("atn.jl")
 include("extended.jl")
 include("layers.jl")
 include("resilience.jl")
+include("interfaces.jl")
 
 """
     reaction_network(model::FoodWebModel, B = nothing; name = :foodweb)

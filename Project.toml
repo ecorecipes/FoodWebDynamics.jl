@@ -6,6 +6,7 @@ authors = ["Simon Frost"]
 [deps]
 CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
 DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 OrdinaryDiffEqTsit5 = "b1df2697-797e-41e3-8120-5422d3b24e4a"
@@ -28,6 +29,7 @@ FoodWebDynamicsCommunityMatricesExt = "CommunityMatrices"
 [sources]
 CausalLoopDiagrams = {url = "https://github.com/ecorecipes/CausalLoopDiagrams.jl"}
 CommunityMatrices = {url = "https://github.com/ecorecipes/CommunityMatrices.jl"}
+EcologicalInterfaces = {url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
 ResilienceCore = {url = "https://github.com/ecorecipes/ResilienceCore.jl"}
 StructuredPopulationCore = {url = "https://github.com/ecorecipes/ProjectionModels.jl"}
 
@@ -37,6 +39,7 @@ Catalyst = "17"
 CausalLoopDiagrams = "0.1"
 CommunityMatrices = "0.1"
 DataFrames = "1.8.3"
+EcologicalInterfaces = "0.1"
 ForwardDiff = "0.10, 1"
 LinearAlgebra = "1"
 OrdinaryDiffEqTsit5 = "2.1.5"

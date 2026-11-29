@@ -13,6 +13,7 @@ using Random: Xoshiro
     include("test_atnr.jl")
     include("test_extended.jl")
     include("test_layers.jl")
+    include("test_interfaces.jl")
     include("test_extensions.jl")
     include("test_docstrings.jl")
 end
