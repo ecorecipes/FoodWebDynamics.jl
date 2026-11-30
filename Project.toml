@@ -37,7 +37,7 @@ StructuredPopulationCore = {url = "https://github.com/ecorecipes/ProjectionModel
 CSV = "0.10, 1"
 Catalyst = "17"
 CausalLoopDiagrams = "0.1"
-CommunityMatrices = "0.1"
+CommunityMatrices = "0.1, 0.2"
 DataFrames = "1.8.3"
 EcologicalInterfaces = "0.1"
 ForwardDiff = "0.10, 1"
