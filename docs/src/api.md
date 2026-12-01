@@ -105,6 +105,32 @@ open_ports
 isclosed
 ```
 
+## Management actions, scenarios, and decision analysis
+
+Food-web models and [`FoodWebScenario`](@ref) implement the `EcologicalInterfaces` adapter
+verbs (`with_parameters`, `apply_action`, `simulate`, `outcome`) and pluggable resilience
+evaluation (`evaluate_resilience` for `AsymptoticResilience`, `TransientReactivity`, and
+`RecoveryDebtResilience`).
+
+Loading `DecisionAnalysis.jl` activates the `FoodWebDynamicsDecisionAnalysisExt`
+weak-dependency extension, providing [`foodweb_utility`](@ref),
+[`foodweb_decision_problem`](@ref), and [`foodweb_biomass_survey`](@ref) for expected
+utility, minimax regret, EVPI, and survey EVSI with common random numbers.
+
+```@docs
+FoodWebScenario
+HarvestEffort
+InvasivePredatorRemoval
+NutrientManagement
+MarineProtectedArea
+PollutantMitigation
+FoodWebManagementAction
+CompositeFoodWebAction
+foodweb_utility
+foodweb_decision_problem
+foodweb_biomass_survey
+```
+
 ## Linearisation and qualitative/matrix extensions
 
 ```@docs

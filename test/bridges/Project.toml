@@ -1,0 +1,23 @@
+[deps]
+CausalLoopDiagrams = "a1d5c0e2-9b47-4e3a-8f61-3c2d6b8e7f10"
+CommunityMatrices = "3505f67d-a59f-4cd0-9f89-8c0896458498"
+DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
+EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
+FoodWebDynamics = "00b8c1c6-283c-44e9-ae26-c0451d2a8725"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+ResilienceCore = "e31f93f6-99b1-4a70-b0c5-c402beffe4e1"
+StructuredPopulationCore = "33358fd2-7d60-4541-bded-caea801370e0"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+CausalLoopDiagrams = {rev = "main", url = "https://github.com/ecorecipes/CausalLoopDiagrams.jl"}
+CommunityMatrices = {rev = "main", url = "https://github.com/ecorecipes/CommunityMatrices.jl"}
+DecisionAnalysis = {rev = "main", url = "https://github.com/ecorecipes/DecisionAnalysis.jl"}
+EcologicalInterfaces = {rev = "main", url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
+FoodWebDynamics = {path = "../.."}
+ResilienceCore = {rev = "main", url = "https://github.com/ecorecipes/ResilienceCore.jl"}
+StructuredPopulationCore = {rev = "main", url = "https://github.com/ecorecipes/ProjectionModels.jl"}
+
+[compat]
+julia = "1.13"

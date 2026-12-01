@@ -6,45 +6,60 @@ Food-web structure and dynamics. It covers:
 - **Structure:** niche-model webs (Williams & Martinez 2000) and observed GATEWAy webs, which
   can be aggregated into trophic species.
 - **Dynamics:** the allometric bioenergetic model, with the calibration that reproduces
-  Domínguez-García, Dakos & Kéfi (2019).
+  Domínguez-García, Dakos & Kéfi (2019), and the general allometric trophic network (ATN)
+  family with adaptive foraging and pollutant bioaccumulation.
 - **Assembly:** community assembly as in their SI §8–9.
-- **Perturbations:** removing species, pressing mortality and returning to steady state.
+- **Perturbations and management:** removing species, pressing mortality, harvesting effort,
+  marine protected areas, nutrient management, invasive predator removal, and pollutant
+  mitigation via `EcologicalInterfaces` verbs and optional `DecisionAnalysis` integration.
 
 A [`Community`](@ref) implements the community interface of ResilienceCore (`state`,
 `present_species`, `with_mortality`, `without_species`, `jacobian`), so ResilienceCore's
-simulation-based metrics and EcologicalResilience.jl's datasets work on it directly.
+simulation-based metrics and EcologicalResilience.jl's datasets work on it directly. Food-web
+models and [`FoodWebScenario`](@ref) also implement `EcologicalInterfaces` adapter verbs
+(`with_parameters`, `apply_action`, `simulate`, `outcome`) and pluggable
+`evaluate_resilience` definitions (`AsymptoticResilience`, `TransientReactivity`,
+`RecoveryDebtResilience`).
 """
 module FoodWebDynamics
 
 using CSV: CSV
 using DataFrames: DataFrame, groupby
+using EcologicalInterfaces: EcologicalInterfaces, AbstractEcologicalAction, NoIntervention
+import EcologicalInterfaces: simulate
+using ForwardDiff: ForwardDiff
 using LinearAlgebra: I, eigvals, issuccess, lu
 using OrdinaryDiffEqTsit5: Tsit5
 using Random: Random, AbstractRNG
+using ResilienceCore: ResilienceCore
+import ResilienceCore: richness, jacobian, state, present_species, with_mortality,
+                       without_species, linearise, derivation_events, derivation_ledger
 using SciMLBase: SciMLBase, ODEFunction, ODEProblem, DiscreteCallback
 using Statistics: mean
-using ForwardDiff: ForwardDiff
-using EcologicalInterfaces: EcologicalInterfaces, NoIntervention
-import EcologicalInterfaces: simulate
-using ResilienceCore: ResilienceCore
-import ResilienceCore: richness, jacobian, state, present_species, with_mortality, without_species,
-                       linearise, derivation_events, derivation_ledger
 import StructuredPopulationCore: to_ode_problem
 
 export FoodWeb, niche_model, richness, connectance, isbasal, trophic_levels
-export BioenergeticParameters, AllometricExponents, draw_exponents, FoodWebModel, kill!, set_mortality!, rhs!,
-       jacobian!, jacobian
-export SteadyStateOptions, settle!, polish!, consumers, isolated_plants, Community, biomass, assemble_community
-export state, present_species, with_mortality, without_species, linearise, derivation_events, derivation_ledger,
-       PERTURBATION_STEADY
+export BioenergeticParameters, AllometricExponents, draw_exponents, FoodWebModel, kill!,
+       set_mortality!, rhs!, jacobian!, jacobian
+export SteadyStateOptions, settle!, polish!, consumers, isolated_plants, Community,
+       biomass, assemble_community
+export state, present_species, with_mortality, without_species, linearise,
+       derivation_events, derivation_ledger, PERTURBATION_STEADY
 export ObservedWeb, read_gateway, trophic_species, relative_masses
 export reaction_network
-export ATNModel, ATNCommunity, PlantGrowth, LogisticGrowth, NutrientGrowth, atn_rhs!, steady_state!, steady_community,
-       scaled_atn, unscaled_atn, nutrient_atn, arrhenius, link_strength, lmatrix_web, to_ode_problem
-export Pollutant, release, allometric_pollutant, ExtendedATN, initial_state, extended_rhs!, simulate
-export ATNLayer, LayeredATN, biomass_layer, foraging_layer, toxicokinetics_layer, compose_layers, ⊕,
-       layer_rhs!, layered_rhs!, state_layout, read_ports, write_ports, open_ports, isclosed
+export ATNModel, ATNCommunity, PlantGrowth, LogisticGrowth, NutrientGrowth, atn_rhs!,
+       steady_state!, steady_community, scaled_atn, unscaled_atn, nutrient_atn, arrhenius,
+       link_strength, lmatrix_web, to_ode_problem
+export Pollutant, release, allometric_pollutant, ExtendedATN, initial_state, extended_rhs!,
+       simulate
+export ATNLayer, LayeredATN, biomass_layer, foraging_layer, toxicokinetics_layer,
+       compose_layers, ⊕, layer_rhs!, layered_rhs!, state_layout, read_ports, write_ports,
+       open_ports, isclosed
 export flux_matrix, community_jacobian, sign_diagram, trophic_quotient_naturality
+export FoodWebScenario, HarvestEffort, InvasivePredatorRemoval, NutrientManagement,
+       MarineProtectedArea, PollutantMitigation, FoodWebManagementAction,
+       CompositeFoodWebAction
+export foodweb_utility, foodweb_decision_problem, foodweb_biomass_survey
 
 include("niche.jl")
 include("bioenergetic.jl")

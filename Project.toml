@@ -20,25 +20,28 @@ StructuredPopulationCore = "33358fd2-7d60-4541-bded-caea801370e0"
 Catalyst = "479239e8-5488-4da2-87a7-35f2df7eef83"
 CausalLoopDiagrams = "a1d5c0e2-9b47-4e3a-8f61-3c2d6b8e7f10"
 CommunityMatrices = "3505f67d-a59f-4cd0-9f89-8c0896458498"
+DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
+
+[sources]
+EcologicalInterfaces = {rev = "main", url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
+ResilienceCore = {rev = "main", url = "https://github.com/ecorecipes/ResilienceCore.jl"}
+StructuredPopulationCore = {rev = "main", url = "https://github.com/ecorecipes/ProjectionModels.jl"}
 
 [extensions]
 FoodWebDynamicsCatalystExt = "Catalyst"
 FoodWebDynamicsCausalLoopDiagramsExt = "CausalLoopDiagrams"
 FoodWebDynamicsCommunityMatricesExt = "CommunityMatrices"
-
-[sources]
-CausalLoopDiagrams = {url = "https://github.com/ecorecipes/CausalLoopDiagrams.jl"}
-CommunityMatrices = {url = "https://github.com/ecorecipes/CommunityMatrices.jl"}
-EcologicalInterfaces = {url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
-ResilienceCore = {url = "https://github.com/ecorecipes/ResilienceCore.jl"}
-StructuredPopulationCore = {url = "https://github.com/ecorecipes/ProjectionModels.jl"}
+FoodWebDynamicsDecisionAnalysisExt = "DecisionAnalysis"
 
 [compat]
+Aqua = "0.8"
 CSV = "0.10, 1"
 Catalyst = "17"
 CausalLoopDiagrams = "0.1"
 CommunityMatrices = "0.1, 0.2"
 DataFrames = "1.8.3"
+DecisionAnalysis = "0.1"
+DelimitedFiles = "1"
 EcologicalInterfaces = "0.1"
 ForwardDiff = "0.10, 1"
 LinearAlgebra = "1"
@@ -48,13 +51,13 @@ ResilienceCore = "0.1"
 SciMLBase = "3.58.0"
 Statistics = "1"
 StructuredPopulationCore = "0.1"
+Test = "1"
 julia = "1.13"
 
 [extras]
-CausalLoopDiagrams = "a1d5c0e2-9b47-4e3a-8f61-3c2d6b8e7f10"
-CommunityMatrices = "3505f67d-a59f-4cd0-9f89-8c0896458498"
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Test", "DelimitedFiles", "CommunityMatrices", "CausalLoopDiagrams"]
+test = ["Aqua", "DelimitedFiles", "Test"]
