@@ -430,6 +430,212 @@ function toxicokinetics_layer(x::ExtendedATN; name::Symbol = :toxicokinetics)
     return toxicokinetics_layer(x.base, x.pollutant; name = name)
 end
 
+# Ecological mechanism layers (open modifiers on `:biomass`)
+############################################################
+
+struct _StageCannibalismParams
+    juvenile_idx::Int
+    adult_idx::Int
+    kappa::Float64
+    r_base::Float64
+    maturation_rate::Float64
+    adult_mortality::Float64
+end
+
+function _stage_cannibalism_rhs!(du, u, layout, p::_StageCannibalismParams, t)
+    B = @view u[layout[:biomass]]
+    dB = @view du[layout[:biomass]]
+    max_idx = max(p.juvenile_idx, p.adult_idx)
+    max_idx <= length(B) || throw(BoundsError(B, max_idx))
+    z = zero(eltype(u))
+    J = max(B[p.juvenile_idx], z)
+    A = max(B[p.adult_idx], z)
+    rec = p.r_base * A * exp(-p.kappa * A)
+    mat = p.maturation_rate * J
+    dB[p.juvenile_idx] += rec - mat
+    dB[p.adult_idx] += mat - p.adult_mortality * A
+    return du
+end
+
+"""
+    stage_cannibalism_layer(juvenile_idx::Int, adult_idx::Int, kappa::Real;
+                            r_base = 1.0, maturation_rate = 0.0, adult_mortality = 0.0,
+                            nspecies = nothing, name = :stage_cannibalism) -> ATNLayer
+
+Construct an open [`ATNLayer`](@ref) representing stage-structured Ricker adult-on-juvenile
+cannibalism and optional maturation/mortality between species slots `juvenile_idx` (`J`) and
+`adult_idx` (`A`) within `:biomass`:
+
+```math
+\\begin{aligned}
+\\dot{J} &+= r_{\\text{base}} A e^{-\\kappa A} - \\mu_{\\text{mat}} J, \\\\
+\\dot{A} &+= \\mu_{\\text{mat}} J - m_A A.
+\\end{aligned}
+```
+
+The Ricker recruitment term peaks at adult biomass ``A = 1 / \\kappa`` (for ``\\kappa > 0``)
+and declines at higher adult densities due to cannibalism. By default (`nspecies = nothing`)
+the layer owns no state slots and reads/writes `:biomass` as an open port so it composes
+with any [`biomass_layer`](@ref) via [`⊕`](@ref); pass `nspecies` to own a standalone
+`:biomass => nspecies` slot.
+"""
+function stage_cannibalism_layer(juvenile_idx::Int, adult_idx::Int, kappa::Real;
+                                 r_base::Real = 1.0,
+                                 maturation_rate::Real = 0.0,
+                                 adult_mortality::Real = 0.0,
+                                 nspecies::Union{Nothing,Int} = nothing,
+                                 name::Symbol = :stage_cannibalism)
+    juvenile_idx >= 1 || throw(ArgumentError("juvenile_idx must be >= 1, got $juvenile_idx"))
+    adult_idx >= 1 || throw(ArgumentError("adult_idx must be >= 1, got $adult_idx"))
+    juvenile_idx != adult_idx ||
+        throw(ArgumentError("juvenile_idx and adult_idx must be distinct, got $juvenile_idx"))
+    kappa >= 0 || throw(ArgumentError("kappa must be nonnegative, got $kappa"))
+    r_base >= 0 || throw(ArgumentError("r_base must be nonnegative, got $r_base"))
+    maturation_rate >= 0 ||
+        throw(ArgumentError("maturation_rate must be nonnegative, got $maturation_rate"))
+    adult_mortality >= 0 ||
+        throw(ArgumentError("adult_mortality must be nonnegative, got $adult_mortality"))
+    slots = Pair{Symbol,Int}[]
+    if nspecies !== nothing
+        req = max(juvenile_idx, adult_idx)
+        nspecies >= req ||
+            throw(ArgumentError("nspecies must be >= max(juvenile_idx, adult_idx) = $req, got $nspecies"))
+        push!(slots, :biomass => nspecies)
+    end
+    params = _StageCannibalismParams(juvenile_idx, adult_idx, Float64(kappa),
+                                     Float64(r_base), Float64(maturation_rate),
+                                     Float64(adult_mortality))
+    return ATNLayer(name, slots, [:biomass], [:biomass], params, _stage_cannibalism_rhs!)
+end
+
+struct _ShepherdRecruitmentParams
+    species_idx::Int
+    alpha::Float64
+    K::Float64
+    beta::Float64
+end
+
+function _shepherd_recruitment_rhs!(du, u, layout, p::_ShepherdRecruitmentParams, t)
+    B = @view u[layout[:biomass]]
+    dB = @view du[layout[:biomass]]
+    p.species_idx <= length(B) || throw(BoundsError(B, p.species_idx))
+    z = zero(eltype(u))
+    Bi = max(B[p.species_idx], z)
+    if Bi > z
+        dB[p.species_idx] += p.alpha * Bi / (one(z) + (Bi / p.K)^p.beta)
+    end
+    return du
+end
+
+"""
+    shepherd_recruitment_layer(species_idx::Int, alpha::Real, K::Real, beta::Real;
+                               nspecies = nothing, name = :shepherd_recruitment) -> ATNLayer
+
+Construct an open [`ATNLayer`](@ref) adding Shepherd (1982) stock-recruitment to species
+`species_idx` in `:biomass`:
+
+```math
+\\dot{B}_i += \\frac{\\alpha B_i}{1 + (B_i / K)^\\beta}.
+```
+
+At ``\\beta = 1`` this reduces to saturating Beverton–Holt recruitment; for ``\\beta > 1`` it
+produces humped overcompensatory recruitment peaking at ``B_i^* = K (\\beta - 1)^{-1/\\beta}``
+(e.g., den-limited semelparous *Octopus vulgaris* recruitment). By default
+(`nspecies = nothing`) the layer reads/writes `:biomass` as an open port for composition via
+[`⊕`](@ref); pass `nspecies` to own a standalone `:biomass => nspecies` slot.
+"""
+function shepherd_recruitment_layer(species_idx::Int, alpha::Real, K::Real, beta::Real;
+                                    nspecies::Union{Nothing,Int} = nothing,
+                                    name::Symbol = :shepherd_recruitment)
+    species_idx >= 1 || throw(ArgumentError("species_idx must be >= 1, got $species_idx"))
+    alpha >= 0 || throw(ArgumentError("alpha must be nonnegative, got $alpha"))
+    K > 0 || throw(ArgumentError("K must be positive, got $K"))
+    beta > 0 || throw(ArgumentError("beta must be positive, got $beta"))
+    slots = Pair{Symbol,Int}[]
+    if nspecies !== nothing
+        nspecies >= species_idx ||
+            throw(ArgumentError("nspecies must be >= species_idx = $species_idx, got $nspecies"))
+        push!(slots, :biomass => nspecies)
+    end
+    params = _ShepherdRecruitmentParams(species_idx, Float64(alpha), Float64(K),
+                                        Float64(beta))
+    return ATNLayer(name, slots, [:biomass], [:biomass], params, _shepherd_recruitment_rhs!)
+end
+
+struct _SpatialRefugeParams
+    predator_idx::Int
+    prey_idx::Int
+    attack_rate::Float64
+    overlap::Float64
+    handling_time::Float64
+    efficiency::Float64
+end
+
+function _spatial_refuge_rhs!(du, u, layout, p::_SpatialRefugeParams, t)
+    B = @view u[layout[:biomass]]
+    dB = @view du[layout[:biomass]]
+    max_idx = max(p.predator_idx, p.prey_idx)
+    max_idx <= length(B) || throw(BoundsError(B, max_idx))
+    z = zero(eltype(u))
+    P = max(B[p.predator_idx], z)
+    N = max(B[p.prey_idx], z)
+    eff_attack = p.overlap * p.attack_rate
+    flux = eff_attack * N * P / (one(z) + eff_attack * p.handling_time * N)
+    dB[p.prey_idx] -= flux
+    dB[p.predator_idx] += p.efficiency * flux
+    return du
+end
+
+"""
+    spatial_refuge_layer(predator_idx::Int, prey_idx::Int, attack_rate::Real, overlap::Real;
+                         handling_time = 0.0, efficiency = 0.5, nspecies = nothing,
+                         name = :spatial_refuge) -> ATNLayer
+
+Construct an open [`ATNLayer`](@ref) adding a predator–prey Holling functional response
+modulated by spatial habitat-overlap fraction `overlap ∈ [0, 1]`:
+
+```math
+\\Phi = \\frac{\\omega a B_{\\text{prey}} B_{\\text{pred}}}{1 + \\omega a h B_{\\text{prey}}},
+\\qquad \\dot{B}_{\\text{prey}} -= \\Phi,
+\\qquad \\dot{B}_{\\text{pred}} += e \\Phi,
+```
+
+where ``\\omega = \\text{overlap}``, ``a = \\text{attack\\_rate}``, ``h = \\text{handling\\_time}``,
+and ``e = \\text{efficiency}``. `overlap = 0` yields complete spatial refuge (zero predation)
+and `overlap = 1` gives full encounter (e.g., brackish-lagoon salinity refuge for
+*Callinectes sapidus* against *Octopus vulgaris*). By default (`nspecies = nothing`) the
+layer reads/writes `:biomass` as an open port for composition via [`⊕`](@ref); pass
+`nspecies` to own a standalone `:biomass => nspecies` slot.
+"""
+function spatial_refuge_layer(predator_idx::Int, prey_idx::Int, attack_rate::Real,
+                              overlap::Real;
+                              handling_time::Real = 0.0,
+                              efficiency::Real = 0.5,
+                              nspecies::Union{Nothing,Int} = nothing,
+                              name::Symbol = :spatial_refuge)
+    predator_idx >= 1 || throw(ArgumentError("predator_idx must be >= 1, got $predator_idx"))
+    prey_idx >= 1 || throw(ArgumentError("prey_idx must be >= 1, got $prey_idx"))
+    predator_idx != prey_idx ||
+        throw(ArgumentError("predator_idx and prey_idx must be distinct, got $predator_idx"))
+    attack_rate >= 0 || throw(ArgumentError("attack_rate must be nonnegative, got $attack_rate"))
+    0 <= overlap <= 1 || throw(ArgumentError("overlap must lie in [0, 1], got $overlap"))
+    handling_time >= 0 ||
+        throw(ArgumentError("handling_time must be nonnegative, got $handling_time"))
+    0 <= efficiency <= 1 ||
+        throw(ArgumentError("efficiency must lie in [0, 1], got $efficiency"))
+    slots = Pair{Symbol,Int}[]
+    if nspecies !== nothing
+        req = max(predator_idx, prey_idx)
+        nspecies >= req ||
+            throw(ArgumentError("nspecies must be >= max(predator_idx, prey_idx) = $req, got $nspecies"))
+        push!(slots, :biomass => nspecies)
+    end
+    params = _SpatialRefugeParams(predator_idx, prey_idx, Float64(attack_rate),
+                                  Float64(overlap), Float64(handling_time),
+                                  Float64(efficiency))
+    return ATNLayer(name, slots, [:biomass], [:biomass], params, _spatial_refuge_rhs!)
+end
+
 # Composition
 #############
 
@@ -535,4 +741,91 @@ function initial_state(sys::LayeredATN, B::AbstractVector; N = nothing)
         end
     end
     return u
+end
+
+function _clamp_nonneg!(v::Vector{Float64})
+    @inbounds for i in eachindex(v)
+        v[i] < 0.0 && (v[i] = 0.0)
+    end
+    return v
+end
+
+"""
+    simulate(layered::LayeredATN, u0::AbstractVector{<:Real}, tspan::Tuple{Real,Real};
+             dt = 0.05, clamp_nonneg = true) -> NamedTuple
+
+Integrate a closed [`LayeredATN`](@ref) over `tspan = (t0, t1)` using a fixed-step
+fourth-order Runge–Kutta (RK4) scheme calling [`layered_rhs!`](@ref). Returns a named tuple
+`(t, u, layout)` with time points `t::Vector{Float64}`, states `u::Vector{Vector{Float64}}`,
+and the merged slot layout `layout::Dict{Symbol,UnitRange{Int}}`.
+
+When `clamp_nonneg = true` (the default), state entries are clamped to be nonnegative at each
+stage and step. The final step size is shortened if needed so `t[end] == Float64(t1)`.
+"""
+function simulate(layered::LayeredATN, u0::AbstractVector{<:Real},
+                  tspan::Tuple{Real,Real}; dt::Real = 0.05, clamp_nonneg::Bool = true)
+    isclosed(layered) ||
+        throw(ArgumentError("LayeredATN :$(layered.name) is open with unbound required port(s) $(open_ports(layered))"))
+    n = nstate(layered)
+    length(u0) == n ||
+        throw(DimensionMismatch("u0 has length $(length(u0)), expected $n for LayeredATN :$(layered.name)"))
+    t0 = Float64(tspan[1])
+    t1 = Float64(tspan[2])
+    t1 >= t0 || throw(ArgumentError("tspan must satisfy t1 >= t0, got $tspan"))
+    dt_f = Float64(dt)
+    dt_f > 0 || throw(ArgumentError("dt must be positive, got $dt"))
+
+    y = Vector{Float64}(undef, n)
+    @inbounds for i in 1:n
+        y[i] = Float64(u0[i])
+    end
+    clamp_nonneg && _clamp_nonneg!(y)
+
+    ts = Float64[t0]
+    us = Vector{Float64}[copy(y)]
+    t1 == t0 && return (; t = ts, u = us, layout = layered.layout)
+
+    k1 = Vector{Float64}(undef, n)
+    k2 = Vector{Float64}(undef, n)
+    k3 = Vector{Float64}(undef, n)
+    k4 = Vector{Float64}(undef, n)
+    tmp = Vector{Float64}(undef, n)
+
+    tol = 1e-12 * max(dt_f, abs(t1 - t0), 1.0)
+    t = t0
+    while t < t1 - tol
+        h = (t + dt_f >= t1 - tol) ? (t1 - t) : dt_f
+        t_next = (t + dt_f >= t1 - tol) ? t1 : (t + h)
+        half_h = 0.5 * h
+
+        layered_rhs!(k1, y, layered, t)
+        @inbounds for i in 1:n
+            tmp[i] = y[i] + half_h * k1[i]
+        end
+        clamp_nonneg && _clamp_nonneg!(tmp)
+
+        layered_rhs!(k2, tmp, layered, t + half_h)
+        @inbounds for i in 1:n
+            tmp[i] = y[i] + half_h * k2[i]
+        end
+        clamp_nonneg && _clamp_nonneg!(tmp)
+
+        layered_rhs!(k3, tmp, layered, t + half_h)
+        @inbounds for i in 1:n
+            tmp[i] = y[i] + h * k3[i]
+        end
+        clamp_nonneg && _clamp_nonneg!(tmp)
+
+        layered_rhs!(k4, tmp, layered, t_next)
+        h6 = h / 6.0
+        @inbounds for i in 1:n
+            y[i] += h6 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i])
+        end
+        clamp_nonneg && _clamp_nonneg!(y)
+
+        t = t_next
+        push!(ts, t)
+        push!(us, copy(y))
+    end
+    return (; t = ts, u = us, layout = layered.layout)
 end

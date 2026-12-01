@@ -1,6 +1,6 @@
 name = "FoodWebDynamics"
 uuid = "00b8c1c6-283c-44e9-ae26-c0451d2a8725"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Simon Frost"]
 
 [deps]

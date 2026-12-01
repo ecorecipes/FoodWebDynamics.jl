@@ -94,6 +94,9 @@ LayeredATN
 biomass_layer
 foraging_layer
 toxicokinetics_layer
+stage_cannibalism_layer
+shepherd_recruitment_layer
+spatial_refuge_layer
 compose_layers
 ⊕
 layer_rhs!

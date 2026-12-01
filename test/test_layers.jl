@@ -263,3 +263,196 @@ end
     @test length(derivation_events(x)) == 2
     @test derivation_ledger(x).metadata[:adaptive] == true
 end
+
+@testset "Ecological mechanism ATNLayer constructors and simulate(::LayeredATN)" begin
+    # 1. stage_cannibalism_layer: Ricker cannibalism peak at A = 1 / kappa
+    kappa = 0.4
+    r_base = 2.5
+    lc = stage_cannibalism_layer(1, 2, kappa; r_base = r_base, maturation_rate = 0.2,
+                                 adult_mortality = 0.1, name = :cannibal)
+    @test lc.name == :cannibal
+    @test isempty(lc.slots)
+    @test read_ports(lc) == [:biomass] && write_ports(lc) == [:biomass]
+    @test !isclosed(compose_layers(lc))
+    @test open_ports(compose_layers(lc)) == [:biomass]
+
+    layout2 = Dict(:biomass => 1:2)
+    A_peak = 1.0 / kappa
+    rec_at(A) = begin
+        du = zeros(2)
+        layer_rhs!(du, [0.0, A], lc, 0.0, layout2)
+        du[1]
+    end
+    @test rec_at(0.0) == 0.0
+    @test rec_at(A_peak) ≈ r_base / (kappa * ℯ) atol = 1e-12
+    @test rec_at(A_peak) > rec_at(0.5 * A_peak)
+    @test rec_at(A_peak) > rec_at(2.0 * A_peak)
+    @test rec_at(A_peak) > rec_at(A_peak - 1e-3)
+    @test rec_at(A_peak) > rec_at(A_peak + 1e-3)
+
+    # Maturation transfer & adult mortality
+    du_c = zeros(2)
+    layer_rhs!(du_c, [3.0, 2.0], lc, 0.0, layout2)
+    @test du_c[1] ≈ r_base * 2.0 * exp(-kappa * 2.0) - 0.2 * 3.0 atol = 1e-12
+    @test du_c[2] ≈ 0.2 * 3.0 - 0.1 * 2.0 atol = 1e-12
+
+    # kappa = 0 reduces to linear recruitment
+    lc_lin = stage_cannibalism_layer(1, 2, 0.0; r_base = 1.5, nspecies = 2)
+    @test isclosed(compose_layers(lc_lin))
+    du_lin = layer_rhs!(zeros(2), [0.0, 4.0], lc_lin, 0.0)
+    @test du_lin[1] ≈ 6.0 && du_lin[2] == 0.0
+
+    # Validation errors
+    @test_throws ArgumentError stage_cannibalism_layer(0, 2, 0.5)
+    @test_throws ArgumentError stage_cannibalism_layer(2, 2, 0.5)
+    @test_throws ArgumentError stage_cannibalism_layer(1, 2, -0.1)
+    @test_throws ArgumentError stage_cannibalism_layer(1, 2, 0.5; r_base = -1.0)
+    @test_throws ArgumentError stage_cannibalism_layer(1, 2, 0.5; maturation_rate = -0.1)
+    @test_throws ArgumentError stage_cannibalism_layer(1, 2, 0.5; adult_mortality = -0.1)
+    @test_throws ArgumentError stage_cannibalism_layer(1, 3, 0.5; nspecies = 2)
+    @test_throws BoundsError layer_rhs!(zeros(1), [1.0], lc, 0.0, Dict(:biomass => 1:1))
+
+    # 2. shepherd_recruitment_layer: beta = 1 Beverton-Holt parity & beta > 1 overcompensation
+    alpha, K = 3.0, 2.0
+    ls_bh = shepherd_recruitment_layer(1, alpha, K, 1.0; nspecies = 1)
+    @test ls_bh.name == :shepherd_recruitment
+    bs = [0.0, 0.25, 1.0, 2.0, 5.0, 20.0, 100.0]
+    bh_vals = [layer_rhs!(zeros(1), [b], ls_bh, 0.0)[1] for b in bs]
+    @test bh_vals[1] == 0.0
+    for (b, v) in zip(bs, bh_vals)
+        @test v ≈ alpha * b / (1.0 + b / K) atol = 1e-12
+    end
+    @test all(diff(bh_vals) .> 0) # monotonically increasing Beverton-Holt
+    @test bh_vals[end] < alpha * K && bh_vals[end] > 0.95 * alpha * K
+
+    # Overcompensation peak at B* = K * (beta - 1)^(-1/beta) for beta > 1
+    for beta in (2.0, 3.0)
+        ls_oc = shepherd_recruitment_layer(1, alpha, K, beta; nspecies = 1)
+        B_star = K * (beta - 1.0)^(-1.0 / beta)
+        f_oc(b) = layer_rhs!(zeros(1), [b], ls_oc, 0.0)[1]
+        @test f_oc(B_star) > f_oc(0.5 * B_star)
+        @test f_oc(B_star) > f_oc(2.0 * B_star)
+        @test f_oc(B_star) > f_oc(B_star - 1e-3)
+        @test f_oc(B_star) > f_oc(B_star + 1e-3)
+        @test f_oc(-1.0) == 0.0
+    end
+
+    @test_throws ArgumentError shepherd_recruitment_layer(0, 1.0, 1.0, 1.0)
+    @test_throws ArgumentError shepherd_recruitment_layer(1, -1.0, 1.0, 1.0)
+    @test_throws ArgumentError shepherd_recruitment_layer(1, 1.0, 0.0, 1.0)
+    @test_throws ArgumentError shepherd_recruitment_layer(1, 1.0, 1.0, 0.0)
+    @test_throws ArgumentError shepherd_recruitment_layer(3, 1.0, 1.0, 1.0; nspecies = 2)
+    @test_throws BoundsError layer_rhs!(zeros(1), [1.0],
+                                        shepherd_recruitment_layer(2, 1.0, 1.0, 1.0), 0.0,
+                                        Dict(:biomass => 1:1))
+
+    # 3. spatial_refuge_layer: overlap = 0 zero predation & monotone scaling
+    sr_zero = spatial_refuge_layer(2, 1, 0.8, 0.0; handling_time = 0.5, efficiency = 0.6)
+    du_z = zeros(2)
+    layer_rhs!(du_z, [5.0, 2.0], sr_zero, 0.0, layout2)
+    @test du_z == [0.0, 0.0]
+
+    # Holling Type I (handling_time = 0) and Type II (handling_time > 0) monotone in overlap
+    overlaps = [0.0, 0.25, 0.5, 0.75, 1.0]
+    for h_time in (0.0, 0.5)
+        fluxes = Float64[]
+        for ov in overlaps
+            sr = spatial_refuge_layer(2, 1, 0.8, ov; handling_time = h_time,
+                                      efficiency = 0.6)
+            du = zeros(2)
+            layer_rhs!(du, [4.0, 1.5], sr, 0.0, layout2)
+            expected_flux = ov * 0.8 * 4.0 * 1.5 / (1.0 + ov * 0.8 * h_time * 4.0)
+            @test du[1] ≈ -expected_flux atol = 1e-12
+            @test du[2] ≈ 0.6 * expected_flux atol = 1e-12
+            push!(fluxes, -du[1])
+        end
+        @test fluxes[1] == 0.0
+        @test all(diff(fluxes) .> 0)
+    end
+
+    @test_throws ArgumentError spatial_refuge_layer(0, 1, 0.5, 0.5)
+    @test_throws ArgumentError spatial_refuge_layer(1, 1, 0.5, 0.5)
+    @test_throws ArgumentError spatial_refuge_layer(2, 1, -0.1, 0.5)
+    @test_throws ArgumentError spatial_refuge_layer(2, 1, 0.5, -0.01)
+    @test_throws ArgumentError spatial_refuge_layer(2, 1, 0.5, 1.01)
+    @test_throws ArgumentError spatial_refuge_layer(2, 1, 0.5, 0.5; handling_time = -0.1)
+    @test_throws ArgumentError spatial_refuge_layer(2, 1, 0.5, 0.5; efficiency = 1.2)
+    @test_throws ArgumentError spatial_refuge_layer(3, 1, 0.5, 0.5; nspecies = 2)
+    @test_throws BoundsError layer_rhs!(zeros(1), [1.0], sr_zero, 0.0, Dict(:biomass => 1:1))
+
+    # 4. Composition with biomass_layer, ForwardDiff linearisation, and simulate(::LayeredATN)
+    mass = [1.0, 2.0, 100.0, 1e4]
+    web, _ = lmatrix_web(mass; nbasal = 2)
+    m = scaled_atn(web; mass)
+    sys = biomass_layer(m) ⊕
+          stage_cannibalism_layer(3, 4, 0.5; r_base = 0.2, maturation_rate = 0.1,
+                                  adult_mortality = 0.05) ⊕
+          shepherd_recruitment_layer(1, 0.3, 1.0, 2.0) ⊕
+          spatial_refuge_layer(4, 2, 0.4, 0.35; handling_time = 0.2, efficiency = 0.5)
+    @test isclosed(sys)
+    @test state_layout(sys) == Dict(:biomass => 1:4)
+
+    u_test = [0.6, 0.9, 0.4, 0.2]
+    op_sys = linearise(sys, u_test)
+    Jfd_sys = _central_fd_jacobian((du, x) -> layered_rhs!(du, x, sys, 0.0), u_test)
+    @test maximum(abs, op_sys.J - Jfd_sys) < 1e-6
+
+    # RK4 simulate matches OrdinaryDiffEqTsit5 on composed LayeredATN
+    sol_rk4 = simulate(sys, u_test, (0.0, 5.0); dt = 0.02)
+    @test sol_rk4.t[1] == 0.0 && sol_rk4.t[end] == 5.0
+    @test length(sol_rk4.t) == length(sol_rk4.u)
+    @test sol_rk4.layout == state_layout(sys)
+    @test all(st -> all(>=(0.0), st), sol_rk4.u)
+
+    ode_sol = FoodWebDynamics.SciMLBase.solve(to_ode_problem(sys, u_test, (0.0, 5.0)),
+                                              FoodWebDynamics.Tsit5(); reltol = 1e-10,
+                                              abstol = 1e-12)
+    @test maximum(abs, sol_rk4.u[end] - ode_sol.u[end]) < 1e-6
+
+    # RK4 4th-order convergence & exact analytical equilibrium on Shepherd + linear mortality
+    # dB/dt = alpha * B / (1 + (B / K)^beta) - mort * B => B* = K * (alpha / mort - 1)^(1/beta)
+    mort_rate = 0.5
+    mort_layer = ATNLayer(:mort, [:biomass => 1], [:biomass], [:biomass], mort_rate,
+                          (du, u, lay, p, t) -> (du[lay[:biomass][1]] -= p * u[lay[:biomass][1]]; du))
+    shep_sys = mort_layer ⊕ shepherd_recruitment_layer(1, 2.0, 1.5, 2.0)
+    B_eq = 1.5 * sqrt(2.0 / mort_rate - 1.0)
+    sol_eq = simulate(shep_sys, [0.4], (0.0, 30.0); dt = 0.05)
+    @test abs(sol_eq.u[end][1] - B_eq) < 1e-5
+    @test all(st -> st[1] >= 0.0, sol_eq.u)
+
+    # Order-4 convergence on exact exponential decay dB/dt = -0.7 * B
+    decay_layer = ATNLayer(:decay, [:biomass => 1], [:biomass], [:biomass], 0.7,
+                           (du, u, lay, p, t) -> (du[lay[:biomass][1]] -= p * u[lay[:biomass][1]]; du))
+    decay_sys = compose_layers(decay_layer)
+    exact_end = exp(-0.7 * 2.0)
+    err_coarse = abs(simulate(decay_sys, [1.0], (0.0, 2.0); dt = 0.2).u[end][1] - exact_end)
+    err_fine = abs(simulate(decay_sys, [1.0], (0.0, 2.0); dt = 0.1).u[end][1] - exact_end)
+    @test err_coarse / err_fine > 14.0 # theoretical RK4 ratio = 2^4 = 16
+
+    # Non-divisible tspan and degenerate t0 == t1
+    sol_nd = simulate(decay_sys, [1.0], (0.0, 1.0); dt = 0.3)
+    @test sol_nd.t[1] == 0.0 && sol_nd.t[end] == 1.0
+    @test abs(sol_nd.u[end][1] - exp(-0.7)) < 1e-4
+    sol_zero = simulate(decay_sys, [1.0], (2.0, 2.0); dt = 0.1)
+    @test sol_zero.t == [2.0] && sol_zero.u == [[1.0]]
+
+    # Positivity clamping when coarse step would overshoot below zero
+    const_drain = ATNLayer(:drain, [:biomass => 1], [:biomass], [:biomass], 5.0,
+                           (du, u, lay, p, t) -> (du[lay[:biomass][1]] -= p; du))
+    drain_sys = compose_layers(const_drain)
+    sol_clamped = simulate(drain_sys, [0.1], (0.0, 0.2); dt = 0.1, clamp_nonneg = true)
+    sol_raw = simulate(drain_sys, [0.1], (0.0, 0.2); dt = 0.1, clamp_nonneg = false)
+    @test all(st -> st[1] >= 0.0, sol_clamped.u)
+    @test sol_raw.u[end][1] < 0.0
+
+    # simulate error handling
+    @test_throws ArgumentError simulate(compose_layers(lc), [1.0, 1.0], (0.0, 1.0))
+    @test_throws DimensionMismatch simulate(sys, [1.0, 1.0], (0.0, 1.0))
+    @test_throws ArgumentError simulate(sys, u_test, (2.0, 1.0))
+    @test_throws ArgumentError simulate(sys, u_test, (0.0, 1.0); dt = 0.0)
+
+    # Zero Core.Box in simulate and new layer kernels
+    ci_sim = only(Base.code_typed(simulate,
+                                  Tuple{LayeredATN,Vector{Float64},Tuple{Float64,Float64}}))
+    @test !any(x -> x isa Core.Box || x === Core.Box, ci_sim.first.code)
+end
