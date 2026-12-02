@@ -14,13 +14,13 @@ Provides:
 module FoodWebDynamicsDecisionAnalysisExt
 
 using DecisionAnalysis: DecisionAnalysis, AbstractStudyDesign, DecisionProblem,
-                        FunctionUtility, SampleBelief, outcomes, payoff_table
+    FunctionUtility, SampleBelief, outcomes, payoff_table
 using EcologicalInterfaces: AbstractUtility, NoIntervention, outcome, simulate,
-                            with_parameters
+    with_parameters
 using FoodWebDynamics: FoodWebDynamics, CompositeFoodWebAction, FoodWebManagementAction,
-                       FoodWebScenario, HarvestEffort, InvasivePredatorRemoval,
-                       MarineProtectedArea, NutrientManagement, PollutantMitigation,
-                       _FoodWebLike, _norm_tspan
+    FoodWebScenario, HarvestEffort, InvasivePredatorRemoval,
+    MarineProtectedArea, NutrientManagement, PollutantMitigation,
+    _FoodWebLike, _norm_tspan
 using Random: AbstractRNG, Xoshiro
 
 # ==============================================================================
@@ -41,7 +41,7 @@ linear combinations (`metric = :weighted` with `weights`), or custom callables
 """
 struct FoodWebConservationUtility{F} <: AbstractUtility
     metric::Symbol
-    weights::Union{Nothing,Vector{Pair{Symbol,Float64}}}
+    weights::Union{Nothing, Vector{Pair{Symbol, Float64}}}
     fn::F
     cost_weight::Float64
     scale::Float64
@@ -75,11 +75,13 @@ function Base.show(io::IO, u::FoodWebConservationUtility)
     return nothing
 end
 
-function _foodweb_utility(metric::Symbol=:total_biomass;
-                          weights=nothing,
-                          fn=nothing,
-                          cost_weight::Real=0.0,
-                          scale::Real=1.0)
+function _foodweb_utility(
+        metric::Symbol = :total_biomass;
+        weights = nothing,
+        fn = nothing,
+        cost_weight::Real = 0.0,
+        scale::Real = 1.0
+    )
     sc = Float64(scale)
     (isfinite(sc) && sc > 0.0) ||
         throw(ArgumentError("utility scale must be finite and > 0, got $scale"))
@@ -93,7 +95,7 @@ function _foodweb_utility(metric::Symbol=:total_biomass;
     elseif metric === :weighted
         weights === nothing &&
             throw(ArgumentError("metric = :weighted requires keyword argument `weights`"))
-        pairs_vec = Pair{Symbol,Float64}[]
+        pairs_vec = Pair{Symbol, Float64}[]
         for (k, v) in pairs(weights)
             fv = Float64(v)
             isfinite(fv) ||
@@ -136,11 +138,11 @@ end
 
 function _normalise_actions(actions)
     if actions isa NamedTuple
-        return Pair{Symbol,Any}[Symbol(k) => v for (k, v) in pairs(actions)]
+        return Pair{Symbol, Any}[Symbol(k) => v for (k, v) in pairs(actions)]
     elseif actions isa AbstractDict
-        return Pair{Symbol,Any}[Symbol(k) => v for (k, v) in pairs(actions)]
+        return Pair{Symbol, Any}[Symbol(k) => v for (k, v) in pairs(actions)]
     end
-    out = Pair{Symbol,Any}[]
+    out = Pair{Symbol, Any}[]
     for (i, item) in enumerate(actions)
         if item isa Pair
             push!(out, Symbol(first(item)) => last(item))
@@ -167,38 +169,42 @@ function _resolve_utility(utility)
     elseif utility isa Symbol
         return _foodweb_utility(utility)
     else
-        return FunctionUtility(o -> Float64(utility(o)); name=:foodweb_custom)
+        return FunctionUtility(o -> Float64(utility(o)); name = :foodweb_custom)
     end
 end
 
-function _foodweb_decision_problem(prob::_FoodWebLike, actions;
-                                   draws=nothing,
-                                   utility=_foodweb_utility(:total_biomass),
-                                   replicates::Integer=1,
-                                   seed::Integer=1,
-                                   baseline=nothing,
-                                   feasible=nothing,
-                                   belief=nothing,
-                                   on_error::Symbol=:throw,
-                                   threaded::Bool=false)
+function _foodweb_decision_problem(
+        prob::_FoodWebLike, actions;
+        draws = nothing,
+        utility = _foodweb_utility(:total_biomass),
+        replicates::Integer = 1,
+        seed::Integer = 1,
+        baseline = nothing,
+        feasible = nothing,
+        belief = nothing,
+        on_error::Symbol = :throw,
+        threaded::Bool = false
+    )
     act_pairs = _normalise_actions(actions)
     isempty(act_pairs) && throw(ArgumentError("actions must be non-empty"))
     sample_bel = _build_belief(draws)
-    tbl = outcomes(prob, act_pairs, sample_bel;
-                   replicates=Int(replicates), seed=Int(seed),
-                   on_error=on_error, threaded=threaded)
+    tbl = outcomes(
+        prob, act_pairs, sample_bel;
+        replicates = Int(replicates), seed = Int(seed),
+        on_error = on_error, threaded = threaded
+    )
     u = _resolve_utility(utility)
     payoff = payoff_table(tbl, u)
     bel = belief === nothing ? SampleBelief(tbl) : belief
     base_sym = baseline === nothing ? first(payoff.actions) : Symbol(baseline)
-    return DecisionProblem(payoff, bel; feasible, baseline=base_sym)
+    return DecisionProblem(payoff, bel; feasible, baseline = base_sym)
 end
 
 # ==============================================================================
 # 3. FoodWebBiomassSurvey (<: DecisionAnalysis.AbstractStudyDesign) for EVSI
 # ==============================================================================
 
-const _LOG_SURVEY_FLOOR = 1e-8
+const _LOG_SURVEY_FLOOR = 1.0e-8
 
 """
     FoodWebBiomassSurvey <: DecisionAnalysis.AbstractStudyDesign
@@ -213,30 +219,34 @@ sufficient statistics `(; obs_<metric1>, obs_<metric2>, ...)` on either the log 
 (`log_scale = false`). Supports both `DecisionAnalysis.SummaryStatistics` and
 `DecisionAnalysis.ImportanceSampling`.
 """
-struct FoodWebBiomassSurvey{P<:_FoodWebLike} <: AbstractStudyDesign
+struct FoodWebBiomassSurvey{P <: _FoodWebLike} <: AbstractStudyDesign
     prob::P
     metrics::Vector{Symbol}
     n_samples::Int
     obs_sd::Vector{Float64}
     log_scale::Bool
-    survey_tspan::Union{Nothing,Tuple{Float64,Float64}}
-    cache::Dict{NamedTuple,Vector{Float64}}
+    survey_tspan::Union{Nothing, Tuple{Float64, Float64}}
+    cache::Dict{NamedTuple, Vector{Float64}}
     lock::ReentrantLock
 end
 
 function Base.show(io::IO, s::FoodWebBiomassSurvey)
-    print(io, "FoodWebBiomassSurvey(metrics=", Tuple(s.metrics), ", n_samples=",
-          s.n_samples,
-          ", log_scale=", s.log_scale, ")")
+    print(
+        io, "FoodWebBiomassSurvey(metrics=", Tuple(s.metrics), ", n_samples=",
+        s.n_samples,
+        ", log_scale=", s.log_scale, ")"
+    )
     return nothing
 end
 
-function _foodweb_biomass_survey(prob::_FoodWebLike;
-                                 metrics=(:basal_biomass, :consumer_biomass),
-                                 n_samples::Integer=10,
-                                 obs_sd::Union{Real,AbstractVector{<:Real}}=0.15,
-                                 log_scale::Bool=true,
-                                 survey_tspan=nothing)
+function _foodweb_biomass_survey(
+        prob::_FoodWebLike;
+        metrics = (:basal_biomass, :consumer_biomass),
+        n_samples::Integer = 10,
+        obs_sd::Union{Real, AbstractVector{<:Real}} = 0.15,
+        log_scale::Bool = true,
+        survey_tspan = nothing
+    )
     mvec = Symbol[Symbol(m) for m in metrics]
     isempty(mvec) && throw(ArgumentError("metrics must be non-empty"))
     allunique(mvec) || throw(ArgumentError("metrics must be distinct, got $mvec"))
@@ -259,9 +269,11 @@ function _foodweb_biomass_survey(prob::_FoodWebLike;
         t
     end
     clean_prob = prob isa FoodWebScenario ?
-                 FoodWebScenario(prob; process_noise=0.0) : prob
-    return FoodWebBiomassSurvey(clean_prob, mvec, Int(n_samples), sd_vec, Bool(log_scale),
-                                ts, Dict{NamedTuple,Vector{Float64}}(), ReentrantLock())
+        FoodWebScenario(prob; process_noise = 0.0) : prob
+    return FoodWebBiomassSurvey(
+        clean_prob, mvec, Int(n_samples), sd_vec, Bool(log_scale),
+        ts, Dict{NamedTuple, Vector{Float64}}(), ReentrantLock()
+    )
 end
 
 function _survey_latent_mean(s::FoodWebBiomassSurvey, θ)
@@ -272,9 +284,9 @@ function _survey_latent_mean(s::FoodWebBiomassSurvey, θ)
     cached !== nothing && return cached
     p_θ = with_parameters(s.prob, key)
     if s.survey_tspan !== nothing
-        p_θ = FoodWebScenario(p_θ; tspan=s.survey_tspan)
+        p_θ = FoodWebScenario(p_θ; tspan = s.survey_tspan)
     end
-    o = outcome(p_θ, simulate(p_θ; rng=Xoshiro(1)))
+    o = outcome(p_θ, simulate(p_θ; rng = Xoshiro(1)))
     μ = Vector{Float64}(undef, length(s.metrics))
     for (i, m) in enumerate(s.metrics)
         haskey(o, m) ||
@@ -311,10 +323,16 @@ function DecisionAnalysis.study_loglikelihood(s::FoodWebBiomassSurvey, data::Nam
     return ll
 end
 
-function DecisionAnalysis.study_posterior(::AbstractRNG, ::FoodWebBiomassSurvey, data,
-                                          prior; draws::Integer=1000)
-    throw(ArgumentError("FoodWebBiomassSurvey has no closed-form conjugate posterior; " *
-                        "use SummaryStatistics or ImportanceSampling"))
+function DecisionAnalysis.study_posterior(
+        ::AbstractRNG, ::FoodWebBiomassSurvey, data,
+        prior; draws::Integer = 1000
+    )
+    throw(
+        ArgumentError(
+            "FoodWebBiomassSurvey has no closed-form conjugate posterior; " *
+                "use SummaryStatistics or ImportanceSampling"
+        )
+    )
 end
 
 end # module FoodWebDynamicsDecisionAnalysisExt

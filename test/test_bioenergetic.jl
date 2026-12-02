@@ -17,13 +17,13 @@
     f1, f2 = zeros(25), zeros(25)
     for l in 1:25
         Bp, Bm = copy(B), copy(B)
-        Bp[l] += 1e-6
-        Bm[l] -= 1e-6
+        Bp[l] += 1.0e-6
+        Bm[l] -= 1.0e-6
         rhs!(f1, Bp, model, 0.0)
         rhs!(f2, Bm, model, 0.0)
-        Jfd[:, l] = (f1 - f2) / 2e-6
+        Jfd[:, l] = (f1 - f2) / 2.0e-6
     end
-    @test maximum(abs, J - Jfd) < 1e-7
+    @test maximum(abs, J - Jfd) < 1.0e-7
 
     # a lone plant settles at K(1 − d) by default, and at K(1 − x − d) if plants pay metabolism
     A = falses(1, 1)
@@ -91,7 +91,7 @@
             oprob = ODEProblem(res.network, merge(res.u0, res.parameters), (0.0, 1.0))
             du_cat = similar(oprob.u0)
             oprob.f(du_cat, oprob.u0, oprob.p, 0.0)
-            @test du_cat ≈ du[trio.alive] atol = 1e-12
+            @test du_cat ≈ du[trio.alive] atol = 1.0e-12
         end
     end
 end

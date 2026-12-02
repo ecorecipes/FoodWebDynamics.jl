@@ -33,33 +33,33 @@ using OrdinaryDiffEqTsit5: Tsit5
 using Random: Random, AbstractRNG
 using ResilienceCore: ResilienceCore
 import ResilienceCore: richness, jacobian, state, present_species, with_mortality,
-                       without_species, linearise, derivation_events, derivation_ledger
+    without_species, linearise, derivation_events, derivation_ledger
 using SciMLBase: SciMLBase, ODEFunction, ODEProblem, DiscreteCallback
 using Statistics: mean
 import StructuredPopulationCore: to_ode_problem
 
 export FoodWeb, niche_model, richness, connectance, isbasal, trophic_levels
 export BioenergeticParameters, AllometricExponents, draw_exponents, FoodWebModel, kill!,
-       set_mortality!, rhs!, jacobian!, jacobian
+    set_mortality!, rhs!, jacobian!, jacobian
 export SteadyStateOptions, settle!, polish!, consumers, isolated_plants, Community,
-       biomass, assemble_community
+    biomass, assemble_community
 export state, present_species, with_mortality, without_species, linearise,
-       derivation_events, derivation_ledger, PERTURBATION_STEADY
+    derivation_events, derivation_ledger, PERTURBATION_STEADY
 export ObservedWeb, read_gateway, trophic_species, relative_masses
 export reaction_network
 export ATNModel, ATNCommunity, PlantGrowth, LogisticGrowth, NutrientGrowth, atn_rhs!,
-       steady_state!, steady_community, scaled_atn, unscaled_atn, nutrient_atn, arrhenius,
-       link_strength, lmatrix_web, to_ode_problem
+    steady_state!, steady_community, scaled_atn, unscaled_atn, nutrient_atn, arrhenius,
+    link_strength, lmatrix_web, to_ode_problem
 export Pollutant, release, allometric_pollutant, ExtendedATN, initial_state, extended_rhs!,
-       simulate
+    simulate
 export ATNLayer, LayeredATN, biomass_layer, foraging_layer, toxicokinetics_layer,
-       stage_cannibalism_layer, shepherd_recruitment_layer, spatial_refuge_layer,
-       compose_layers, ⊕, layer_rhs!, layered_rhs!, state_layout, read_ports, write_ports,
-       open_ports, isclosed
+    stage_cannibalism_layer, shepherd_recruitment_layer, spatial_refuge_layer,
+    compose_layers, ⊕, layer_rhs!, layered_rhs!, state_layout, read_ports, write_ports,
+    open_ports, isclosed
 export flux_matrix, community_jacobian, sign_diagram, trophic_quotient_naturality
 export FoodWebScenario, HarvestEffort, InvasivePredatorRemoval, NutrientManagement,
-       MarineProtectedArea, PollutantMitigation, FoodWebManagementAction,
-       CompositeFoodWebAction
+    MarineProtectedArea, PollutantMitigation, FoodWebManagementAction,
+    CompositeFoodWebAction
 export foodweb_utility, foodweb_decision_problem, foodweb_biomass_survey
 
 include("niche.jl")

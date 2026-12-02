@@ -99,7 +99,7 @@ function trophic_levels(web::FoodWeb; alive::AbstractVector{Bool} = trues(richne
     F = lu(M; check = false)
     issuccess(F) || return nothing
     L = F \ ones(n)
-    all(isfinite, L) && all(≥(1 - 1e-9), L) || return nothing
+    all(isfinite, L) && all(≥(1 - 1.0e-9), L) || return nothing
     out = fill(NaN, S)
     out[idx] = L
     return out

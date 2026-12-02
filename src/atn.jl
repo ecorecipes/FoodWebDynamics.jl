@@ -68,7 +68,7 @@ with [`scaled_atn`](@ref), [`unscaled_atn`](@ref), [`nutrient_atn`](@ref) or fro
 [`FoodWebModel`](@ref). Mortality multipliers (`mortality`, all one at baseline) scale
 `base_mortality` for press experiments.
 """
-mutable struct ATNModel{G<:PlantGrowth}
+mutable struct ATNModel{G <: PlantGrowth}
     web::FoodWeb
     mass::Vector{Float64}
     basal::BitVector
@@ -88,20 +88,26 @@ mutable struct ATNModel{G<:PlantGrowth}
     resources::Vector{Vector{Int}}
 end
 
-function ATNModel(web::FoodWeb, mass::AbstractVector, growth::PlantGrowth; metabolism, rate, numerator, denominator,
-                  half_saturation, hill, efficiency, interference = 0.0, base_mortality = 0.0,
-                  threshold = 1e-6)
+function ATNModel(
+        web::FoodWeb, mass::AbstractVector, growth::PlantGrowth; metabolism, rate, numerator, denominator,
+        half_saturation, hill, efficiency, interference = 0.0, base_mortality = 0.0,
+        threshold = 1.0e-6
+    )
     S = richness(web)
     asvec(x) = x isa Real ? fill(Float64(x), S) : Vector{Float64}(x)
-    return ATNModel(web, Vector{Float64}(mass), isbasal(web), growth, asvec(metabolism), asvec(base_mortality),
-                    ones(S), asvec(rate), Matrix{Float64}(numerator), Matrix{Float64}(denominator),
-                    asvec(half_saturation), asvec(interference), asvec(hill), asvec(efficiency), trues(S),
-                    asvec(threshold), [findall(web.A[i, :]) for i in 1:S])
+    return ATNModel(
+        web, Vector{Float64}(mass), isbasal(web), growth, asvec(metabolism), asvec(base_mortality),
+        ones(S), asvec(rate), Matrix{Float64}(numerator), Matrix{Float64}(denominator),
+        asvec(half_saturation), asvec(interference), asvec(hill), asvec(efficiency), trues(S),
+        asvec(threshold), [findall(web.A[i, :]) for i in 1:S]
+    )
 end
 
-Base.copy(m::ATNModel) = ATNModel(m.web, m.mass, m.basal, m.growth, m.metabolism, m.base_mortality, copy(m.mortality),
-                                  m.rate, m.numerator, m.denominator, m.half_saturation, m.interference, m.hill,
-                                  m.efficiency, copy(m.alive), m.threshold, m.resources)
+Base.copy(m::ATNModel) = ATNModel(
+    m.web, m.mass, m.basal, m.growth, m.metabolism, m.base_mortality, copy(m.mortality),
+    m.rate, m.numerator, m.denominator, m.half_saturation, m.interference, m.hill,
+    m.efficiency, copy(m.alive), m.threshold, m.resources
+)
 
 richness(m::ATNModel) = count(m.alive)
 nstate(m::ATNModel) = length(m.mass) + nnutrients(m.growth)
@@ -143,6 +149,7 @@ function plant_growth!(du, u, m::ATNModel, g::LogisticGrowth)
         s = sum(g.α[i, j] * u[j] for j in plants)
         du[i] += g.r[i] * (1 - s / g.K[i]) * u[i]
     end
+    return
 end
 function plant_growth!(du, u, m::ATNModel, g::NutrientGrowth)
     S, z = length(m.mass), zero(eltype(u))
@@ -159,6 +166,7 @@ function plant_growth!(du, u, m::ATNModel, g::NutrientGrowth)
             du[S + l] -= g.v[l, i] * uptake
         end
     end
+    return
 end
 
 """
@@ -186,8 +194,10 @@ changes by less than `tolerance` over a window (the criterion of Domínguez-Garc
 or until `tmax`. A species is extinct when its biomass falls below its `threshold`; it is
 removed from `m` (`m.alive`) and set to zero. Returns `(u, converged)`.
 """
-function steady_state!(m::ATNModel, u0::AbstractVector; tmax::Real = 1e6, window::Real = 100.0,
-                       tolerance::Real = 5e-4, abstol::Real = 1e-10, reltol::Real = 1e-8)
+function steady_state!(
+        m::ATNModel, u0::AbstractVector; tmax::Real = 1.0e6, window::Real = 100.0,
+        tolerance::Real = 5.0e-4, abstol::Real = 1.0e-10, reltol::Real = 1.0e-8
+    )
     S = length(m.mass)
     dying(u) = any(i -> m.alive[i] && u[i] < m.threshold[i], 1:S)
     function extinguish!(integ)
@@ -197,14 +207,17 @@ function steady_state!(m::ATNModel, u0::AbstractVector; tmax::Real = 1e6, window
                 integ.u[i] = 0.0
             end
         end
+        return
     end
     cb = DiscreteCallback((u, t, integ) -> dying(u), extinguish!)
     u = Vector{Float64}(u0)
     for i in 1:S
         m.alive[i] || (u[i] = 0.0)
     end
-    integ = SciMLBase.init(to_ode_problem(m, u, (0.0, Float64(tmax))), Tsit5(); callback = cb, abstol = abstol,
-                           reltol = reltol, save_everystep = false)
+    integ = SciMLBase.init(
+        to_ode_problem(m, u, (0.0, Float64(tmax))), Tsit5(); callback = cb, abstol = abstol,
+        reltol = reltol, save_everystep = false
+    )
     prev = copy(integ.u)
     while integ.t < tmax
         SciMLBase.step!(integ, min(window, tmax - integ.t), true)
@@ -281,9 +294,11 @@ function ATNModel(m::FoodWebModel)
         den[c, r] = m.w[c] * m.attack[c, r] * m.handling[c, r]
     end
     growth = LogisticGrowth(copy(m.growth), fill(m.params.K, S), Matrix{Float64}(I, S, S))
-    model = ATNModel(m.web, m.mass, growth; metabolism = m.metabolism, base_mortality = m.base_mortality,
-                     rate = 1 ./ m.mass, numerator = num, denominator = den, half_saturation = 1.0, hill = 1 + m.params.q,
-                     efficiency = m.efficiency, threshold = m.threshold)
+    model = ATNModel(
+        m.web, m.mass, growth; metabolism = m.metabolism, base_mortality = m.base_mortality,
+        rate = 1 ./ m.mass, numerator = num, denominator = den, half_saturation = 1.0, hill = 1 + m.params.q,
+        efficiency = m.efficiency, threshold = m.threshold
+    )
     copyto!(model.mortality, m.mortality)
     copyto!(model.alive, m.alive)
     return model
@@ -317,10 +332,12 @@ x/r = 0.314, y = 8, K = 10, B₀ = 0.5, Hill exponent 1.2, interference 0.8, eff
 (plant food) and 0.906 (animal food), and plants paying metabolism. The test suite checks the
 vector field against ATNr's.
 """
-function scaled_atn(web::FoodWeb; mass::AbstractVector, K::Real = 10.0, x_ratio::Real = 0.314, y::Real = 8.0,
-                    B0::Real = 0.5, hill::Real = 1.2, interference::Real = 0.8, e_plant::Real = 0.545,
-                    e_animal::Real = 0.906, competition::Symbol = :independent, plant_metabolism::Bool = true,
-                    threshold::Real = 1e-6)
+function scaled_atn(
+        web::FoodWeb; mass::AbstractVector, K::Real = 10.0, x_ratio::Real = 0.314, y::Real = 8.0,
+        B0::Real = 0.5, hill::Real = 1.2, interference::Real = 0.8, e_plant::Real = 0.545,
+        e_animal::Real = 0.906, competition::Symbol = :independent, plant_metabolism::Bool = true,
+        threshold::Real = 1.0e-6
+    )
     S = richness(web)
     basal = basal_masses(web, mass)
     m1 = minimum(mass[basal])
@@ -332,10 +349,12 @@ function scaled_atn(web::FoodWeb; mass::AbstractVector, K::Real = 10.0, x_ratio:
         isempty(res) || (num[c, res] .= 1 / length(res))
     end
     α = competition === :shared ? ones(S, S) : Matrix{Float64}(I, S, S)
-    return ATNModel(web, mass, LogisticGrowth(r, fill(Float64(K), S), α); metabolism = x, rate = x .* y,
-                    numerator = num, denominator = num, half_saturation = B0^hill, hill = hill,
-                    interference = interference, efficiency = [basal[j] ? e_plant : e_animal for j in 1:S],
-                    threshold = threshold)
+    return ATNModel(
+        web, mass, LogisticGrowth(r, fill(Float64(K), S), α); metabolism = x, rate = x .* y,
+        numerator = num, denominator = num, half_saturation = B0^hill, hill = hill,
+        interference = interference, efficiency = [basal[j] ? e_plant : e_animal for j in 1:S],
+        threshold = threshold
+    )
 end
 
 """
@@ -355,9 +374,11 @@ The functional response is `F = a B^h / (1 + c B_c + Σ a h B^h) / m_c`. The val
 (`initialise_default_Unscaled`), including `k0 = 40`, a Hill exponent of 1.2 and efficiencies
 0.545 and 0.906. The test suite checks the vector field and trajectories against ATNr's.
 """
-function unscaled_atn(web::FoodWeb; mass::AbstractVector, T::Real = 293.15, k0::Real = 40.0, hill::Real = 1.2,
-                      interference::Real = 0.8, e_plant::Real = 0.545, e_animal::Real = 0.906,
-                      competition::Symbol = :independent, threshold::Real = 1e-6)
+function unscaled_atn(
+        web::FoodWeb; mass::AbstractVector, T::Real = 293.15, k0::Real = 40.0, hill::Real = 1.2,
+        interference::Real = 0.8, e_plant::Real = 0.545, e_animal::Real = 0.906,
+        competition::Symbol = :independent, threshold::Real = 1.0e-6
+    )
     S = richness(web)
     basal = basal_masses(web, mass)
     num, den = zeros(S, S), zeros(S, S)
@@ -370,9 +391,11 @@ function unscaled_atn(web::FoodWeb; mass::AbstractVector, T::Real = 293.15, k0::
     K = [k0 * mass[i]^0.28 * arrhenius(0.71, T) for i in 1:S]
     X = [exp(-16.54) * mass[i]^-0.31 * arrhenius(-0.69, T) for i in 1:S]
     α = competition === :shared ? ones(S, S) : Matrix{Float64}(I, S, S)
-    return ATNModel(web, mass, LogisticGrowth(r, K, α); metabolism = X, rate = 1 ./ mass, numerator = num,
-                    denominator = den, half_saturation = 1.0, hill = hill, interference = interference,
-                    efficiency = [basal[j] ? e_plant : e_animal for j in 1:S], threshold = threshold)
+    return ATNModel(
+        web, mass, LogisticGrowth(r, K, α); metabolism = X, rate = 1 ./ mass, numerator = num,
+        denominator = den, half_saturation = 1.0, hill = hill, interference = interference,
+        efficiency = [basal[j] ? e_plant : e_animal for j in 1:S], threshold = threshold
+    )
 end
 
 """
@@ -422,9 +445,11 @@ The functional response is `F = w b B^h / (1 + c B_c + Σ w h b B^h) / m_c`. The
 exponents are drawn once per community here. ATNr's description does not say whether they are
 drawn per community or per link. `R_opt = 100` and the L-matrix's γ = 2 are ATNr's defaults.
 """
-function nutrient_atn(rng::AbstractRNG, web::FoodWeb; mass::AbstractVector, nutrients::Integer = 2, T::Real = 293.15,
-                      Ropt::Real = 100.0, hill::Real = 1.2, turnover::Real = 0.25, e_plant::Real = 0.545,
-                      e_animal::Real = 0.906, threshold::Real = 1e-6)
+function nutrient_atn(
+        rng::AbstractRNG, web::FoodWeb; mass::AbstractVector, nutrients::Integer = 2, T::Real = 293.15,
+        Ropt::Real = 100.0, hill::Real = 1.2, turnover::Real = 0.25, e_plant::Real = 0.545,
+        e_animal::Real = 0.906, threshold::Real = 1.0e-6
+    )
     S = richness(web)
     basal = basal_masses(web, mass)
     b1, b2 = 0.15 + 0.03randn(rng), 0.47 + 0.04randn(rng)
@@ -447,7 +472,9 @@ function nutrient_atn(rng::AbstractRNG, web::FoodWeb; mass::AbstractVector, nutr
     supply = 10 .+ 2 .* randn(rng, nutrients)
     r = [basal[i] ? mass[i]^-0.25 * arrhenius(-0.84, T) : 0.0 for i in 1:S]
     X = [(basal[i] ? 0.138 : 0.314) * mass[i]^-0.25 * arrhenius(-0.69, T) for i in 1:S]
-    return ATNModel(web, mass, NutrientGrowth(r, K, v, supply, turnover); metabolism = X, rate = 1 ./ mass,
-                    numerator = num, denominator = den, half_saturation = 1.0, hill = hill, interference = c,
-                    efficiency = [basal[j] ? e_plant : e_animal for j in 1:S], threshold = threshold)
+    return ATNModel(
+        web, mass, NutrientGrowth(r, K, v, supply, turnover); metabolism = X, rate = 1 ./ mass,
+        numerator = num, denominator = den, half_saturation = 1.0, hill = hill, interference = c,
+        efficiency = [basal[j] ? e_plant : e_animal for j in 1:S], threshold = threshold
+    )
 end

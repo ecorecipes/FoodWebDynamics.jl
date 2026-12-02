@@ -16,7 +16,7 @@
     # ResilienceCore's simulation experiments run on a Community
     opts = PerturbationOptions(sequences = 3)
     TM = global_mortality_tolerance(c; options = opts)
-    @test isapprox(round((TM - 1.001) / 0.1), (TM - 1.001) / 0.1; atol = 1e-9)
+    @test isapprox(round((TM - 1.001) / 0.1), (TM - 1.001) / 0.1; atol = 1.0e-9)
     loc = local_mortality_tolerances(c; options = opts)
     @test length(loc) == richness(c) && all(>(0), loc)
     rem = removal_responses(c; options = opts)
@@ -36,8 +36,10 @@ end
     # plant 1; herbivores 2 and 3 both eat only 1; 4 eats both; detritus 5 eaten by 2 and 3
     A = falses(5, 5)
     A[2, 1] = A[3, 1] = A[4, 2] = A[4, 3] = A[2, 5] = A[3, 5] = true
-    w = ObservedWeb("toy", "lakes", FoodWeb(A), ["p", "h1", "h2", "c", "d"], [1.0, 4.0, 16.0, 100.0, NaN],
-                    BitVector([1, 1, 1, 1, 0]), ["photo", "invertebrate", "invertebrate", "ectotherm", "detritus"])
+    w = ObservedWeb(
+        "toy", "lakes", FoodWeb(A), ["p", "h1", "h2", "c", "d"], [1.0, 4.0, 16.0, 100.0, NaN],
+        BitVector([1, 1, 1, 1, 0]), ["photo", "invertebrate", "invertebrate", "ectotherm", "detritus"]
+    )
     t = trophic_species(w)
     @test richness(t.web) == 4
     @test "h1 | h2" in t.taxa

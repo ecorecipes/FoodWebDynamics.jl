@@ -1,25 +1,29 @@
 module FoodWebDynamicsCommunityMatricesExt
 
 using CommunityMatrices: CommunityMatrices, FluxMatrix, Jacobian, MatrixMetadata, SignedDigraph,
-                         derived, signed_digraph
+    derived, signed_digraph
 using FoodWebDynamics: FoodWebDynamics, ATNCommunity, ATNModel, Community, ExtendedATN,
-                       FoodWeb, FoodWebModel, LayeredATN, ObservedWeb, ResilienceCore,
-                       adaptive, offsets, nstate, richness, _active_indices, _state_names
+    FoodWeb, FoodWebModel, LayeredATN, ObservedWeb, ResilienceCore,
+    adaptive, offsets, nstate, richness, _active_indices, _state_names
 
-function _resolve_meta(meta::Union{Nothing,MatrixMetadata},
-                       default_taxa::Vector{String},
-                       idx::Union{Nothing,Vector{Int}},
-                       state_vars::String,
-                       units::String,
-                       sign_conv::String,
-                       derivation::String)
+function _resolve_meta(
+        meta::Union{Nothing, MatrixMetadata},
+        default_taxa::Vector{String},
+        idx::Union{Nothing, Vector{Int}},
+        state_vars::String,
+        units::String,
+        sign_conv::String,
+        derivation::String
+    )
     if meta === nothing
-        return MatrixMetadata(; taxa = default_taxa,
-                                state_variables = state_vars,
-                                units = units,
-                                sign_convention = sign_conv,
-                                derivation = derivation,
-                                software = "FoodWebDynamics.jl + CommunityMatrices.jl")
+        return MatrixMetadata(;
+            taxa = default_taxa,
+            state_variables = state_vars,
+            units = units,
+            sign_convention = sign_conv,
+            derivation = derivation,
+            software = "FoodWebDynamics.jl + CommunityMatrices.jl"
+        )
     end
     t = if isempty(meta.taxa)
         default_taxa
@@ -30,18 +34,22 @@ function _resolve_meta(meta::Union{Nothing,MatrixMetadata},
     else
         meta.taxa
     end
-    base = MatrixMetadata(t, meta.state_variables, meta.units, meta.sign_convention,
-                          meta.spatial_bounds, meta.temporal_bounds, meta.derivation,
-                          meta.uncertainty, meta.software, meta.licence)
+    base = MatrixMetadata(
+        t, meta.state_variables, meta.units, meta.sign_convention,
+        meta.spatial_bounds, meta.temporal_bounds, meta.derivation,
+        meta.uncertainty, meta.software, meta.licence
+    )
     return derived(base, derivation)
 end
 
 # Pairwise feeding flux matrices
 ################################
 
-function FoodWebDynamics.flux_matrix(model::FoodWebModel, B::AbstractVector;
-                                     meta::Union{Nothing,MatrixMetadata} = nothing,
-                                     living_only::Bool = true)
+function FoodWebDynamics.flux_matrix(
+        model::FoodWebModel, B::AbstractVector;
+        meta::Union{Nothing, MatrixMetadata} = nothing,
+        living_only::Bool = true
+    )
     S = length(model.mass)
     length(B) == S || throw(DimensionMismatch("B has $(length(B)) entries for $S species"))
     p1 = 1 + model.params.q
@@ -64,16 +72,20 @@ function FoodWebDynamics.flux_matrix(model::FoodWebModel, B::AbstractVector;
         end
     end
     idx = living_only ? findall(model.alive) : collect(1:S)
-    m = _resolve_meta(meta, ["sp$i" for i in idx], idx,
-                      "species biomass", "biomass per time",
-                      "entry (i, j) is biomass flux from resource j to consumer i",
-                      "pairwise feeding fluxes of FoodWebModel")
+    m = _resolve_meta(
+        meta, ["sp$i" for i in idx], idx,
+        "species biomass", "biomass per time",
+        "entry (i, j) is biomass flux from resource j to consumer i",
+        "pairwise feeding fluxes of FoodWebModel"
+    )
     return FluxMatrix(F[idx, idx], max.(Float64.(B[idx]), 0.0); meta = m)
 end
 
-function FoodWebDynamics.flux_matrix(model::ATNModel, u::AbstractVector;
-                                     meta::Union{Nothing,MatrixMetadata} = nothing,
-                                     living_only::Bool = true)
+function FoodWebDynamics.flux_matrix(
+        model::ATNModel, u::AbstractVector;
+        meta::Union{Nothing, MatrixMetadata} = nothing,
+        living_only::Bool = true
+    )
     S = length(model.mass)
     n = nstate(model)
     (length(u) == S || length(u) == n) ||
@@ -94,16 +106,20 @@ function FoodWebDynamics.flux_matrix(model::ATNModel, u::AbstractVector;
         end
     end
     idx = living_only ? findall(model.alive) : collect(1:S)
-    m = _resolve_meta(meta, ["sp$i" for i in idx], idx,
-                      "species biomass", "biomass per time",
-                      "entry (i, j) is biomass flux from resource j to consumer i",
-                      "pairwise feeding fluxes of ATNModel")
+    m = _resolve_meta(
+        meta, ["sp$i" for i in idx], idx,
+        "species biomass", "biomass per time",
+        "entry (i, j) is biomass flux from resource j to consumer i",
+        "pairwise feeding fluxes of ATNModel"
+    )
     return FluxMatrix(F[idx, idx], max.(B[idx], 0.0); meta = m)
 end
 
-function FoodWebDynamics.flux_matrix(x::ExtendedATN, u::AbstractVector;
-                                     meta::Union{Nothing,MatrixMetadata} = nothing,
-                                     living_only::Bool = true)
+function FoodWebDynamics.flux_matrix(
+        x::ExtendedATN, u::AbstractVector;
+        meta::Union{Nothing, MatrixMetadata} = nothing,
+        living_only::Bool = true
+    )
     m = x.base
     S, _, ia, ie = offsets(x)
     n_full = ie + (x.pollutant === nothing ? 0 : 1 + S)
@@ -135,82 +151,104 @@ function FoodWebDynamics.flux_matrix(x::ExtendedATN, u::AbstractVector;
         l += n
     end
     idx = living_only ? findall(m.alive) : collect(1:S)
-    md = _resolve_meta(meta, ["sp$i" for i in idx], idx,
-                       "species biomass", "biomass per time",
-                       "entry (i, j) is biomass flux from resource j to consumer i",
-                       "pairwise feeding fluxes of ExtendedATN")
+    md = _resolve_meta(
+        meta, ["sp$i" for i in idx], idx,
+        "species biomass", "biomass per time",
+        "entry (i, j) is biomass flux from resource j to consumer i",
+        "pairwise feeding fluxes of ExtendedATN"
+    )
     return FluxMatrix(F[idx, idx], max.(B[idx], 0.0); meta = md)
 end
 
-FoodWebDynamics.flux_matrix(c::Community; meta::Union{Nothing,MatrixMetadata} = nothing,
-                            living_only::Bool = true) =
+FoodWebDynamics.flux_matrix(
+    c::Community; meta::Union{Nothing, MatrixMetadata} = nothing,
+    living_only::Bool = true
+) =
     FoodWebDynamics.flux_matrix(c.model, c.B; meta = meta, living_only = living_only)
 
-FoodWebDynamics.flux_matrix(c::ATNCommunity; meta::Union{Nothing,MatrixMetadata} = nothing,
-                            living_only::Bool = true) =
+FoodWebDynamics.flux_matrix(
+    c::ATNCommunity; meta::Union{Nothing, MatrixMetadata} = nothing,
+    living_only::Bool = true
+) =
     FoodWebDynamics.flux_matrix(c.model, c.u; meta = meta, living_only = living_only)
 
 # Community Jacobians wrapping ResilienceCore.linearise
 #######################################################
 
-function FoodWebDynamics.community_jacobian(model::FoodWebModel, eq::AbstractVector;
-                                            meta::Union{Nothing,MatrixMetadata} = nothing,
-                                            living_only::Bool = true)
+function FoodWebDynamics.community_jacobian(
+        model::FoodWebModel, eq::AbstractVector;
+        meta::Union{Nothing, MatrixMetadata} = nothing,
+        living_only::Bool = true
+    )
     op = ResilienceCore.linearise(model, eq; living_only = living_only)
     idx = _active_indices(model; living_only = living_only)
-    m = _resolve_meta(meta, _state_names(model; living_only = living_only), idx,
-                      "species biomass", "per time",
-                      "entry (i, j) is ∂(dBᵢ/dt)/∂Bⱼ (effect of j on i)",
-                      "linearised Jacobian of FoodWebModel via ResilienceCore.linearise")
+    m = _resolve_meta(
+        meta, _state_names(model; living_only = living_only), idx,
+        "species biomass", "per time",
+        "entry (i, j) is ∂(dBᵢ/dt)/∂Bⱼ (effect of j on i)",
+        "linearised Jacobian of FoodWebModel via ResilienceCore.linearise"
+    )
     return Jacobian(op; meta = m)
 end
 
-function FoodWebDynamics.community_jacobian(model::ATNModel, eq::AbstractVector;
-                                            meta::Union{Nothing,MatrixMetadata} = nothing,
-                                            living_only::Bool = true)
+function FoodWebDynamics.community_jacobian(
+        model::ATNModel, eq::AbstractVector;
+        meta::Union{Nothing, MatrixMetadata} = nothing,
+        living_only::Bool = true
+    )
     op = ResilienceCore.linearise(model, eq; living_only = living_only)
     idx = _active_indices(model; living_only = living_only)
-    m = _resolve_meta(meta, _state_names(model; living_only = living_only), idx,
-                      "ATN state (biomasses and nutrients)", "per time",
-                      "entry (i, j) is ∂(duᵢ/dt)/∂uⱼ (effect of j on i)",
-                      "linearised Jacobian of ATNModel via ResilienceCore.linearise")
+    m = _resolve_meta(
+        meta, _state_names(model; living_only = living_only), idx,
+        "ATN state (biomasses and nutrients)", "per time",
+        "entry (i, j) is ∂(duᵢ/dt)/∂uⱼ (effect of j on i)",
+        "linearised Jacobian of ATNModel via ResilienceCore.linearise"
+    )
     return Jacobian(op; meta = m)
 end
 
-function FoodWebDynamics.community_jacobian(x::ExtendedATN, eq::AbstractVector;
-                                            meta::Union{Nothing,MatrixMetadata} = nothing,
-                                            t::Real = 0.0,
-                                            living_only::Bool = true)
+function FoodWebDynamics.community_jacobian(
+        x::ExtendedATN, eq::AbstractVector;
+        meta::Union{Nothing, MatrixMetadata} = nothing,
+        t::Real = 0.0,
+        living_only::Bool = true
+    )
     op = ResilienceCore.linearise(x, eq; t = t, living_only = living_only)
     idx = _active_indices(x; living_only = living_only)
-    m = _resolve_meta(meta, _state_names(x; living_only = living_only), idx,
-                      "ExtendedATN state [B; N; α; E; P]", "per time",
-                      "entry (i, j) is ∂(duᵢ/dt)/∂uⱼ (effect of j on i)",
-                      "linearised Jacobian of ExtendedATN via ResilienceCore.linearise")
+    m = _resolve_meta(
+        meta, _state_names(x; living_only = living_only), idx,
+        "ExtendedATN state [B; N; α; E; P]", "per time",
+        "entry (i, j) is ∂(duᵢ/dt)/∂uⱼ (effect of j on i)",
+        "linearised Jacobian of ExtendedATN via ResilienceCore.linearise"
+    )
     return Jacobian(op; meta = m)
 end
 
-function FoodWebDynamics.community_jacobian(sys::LayeredATN, eq::AbstractVector;
-                                            meta::Union{Nothing,MatrixMetadata} = nothing,
-                                            t::Real = 0.0)
+function FoodWebDynamics.community_jacobian(
+        sys::LayeredATN, eq::AbstractVector;
+        meta::Union{Nothing, MatrixMetadata} = nothing,
+        t::Real = 0.0
+    )
     op = ResilienceCore.linearise(sys, eq; t = t)
-    m = _resolve_meta(meta, _state_names(sys), nothing,
-                      "LayeredATN state", "per time",
-                      "entry (i, j) is ∂(duᵢ/dt)/∂uⱼ (effect of j on i)",
-                      "linearised Jacobian of LayeredATN :$(sys.name) via ResilienceCore.linearise")
+    m = _resolve_meta(
+        meta, _state_names(sys), nothing,
+        "LayeredATN state", "per time",
+        "entry (i, j) is ∂(duᵢ/dt)/∂uⱼ (effect of j on i)",
+        "linearised Jacobian of LayeredATN :$(sys.name) via ResilienceCore.linearise"
+    )
     return Jacobian(op; meta = m)
 end
 
-FoodWebDynamics.community_jacobian(c::Community; meta::Union{Nothing,MatrixMetadata} = nothing) =
+FoodWebDynamics.community_jacobian(c::Community; meta::Union{Nothing, MatrixMetadata} = nothing) =
     FoodWebDynamics.community_jacobian(c.model, c.B; meta = meta, living_only = true)
 
-FoodWebDynamics.community_jacobian(c::ATNCommunity; meta::Union{Nothing,MatrixMetadata} = nothing) =
+FoodWebDynamics.community_jacobian(c::ATNCommunity; meta::Union{Nothing, MatrixMetadata} = nothing) =
     FoodWebDynamics.community_jacobian(c.model, c.u; meta = meta, living_only = true)
 
 # SignedDigraph bridges for FoodWeb, ObservedWeb, and food-web models
 #####################################################################
 
-function CommunityMatrices.SignedDigraph(web::FoodWeb; meta::Union{Nothing,MatrixMetadata} = nothing)
+function CommunityMatrices.SignedDigraph(web::FoodWeb; meta::Union{Nothing, MatrixMetadata} = nothing)
     S = richness(web)
     sgn = zeros(Int8, S, S)
     unk = falses(S, S)
@@ -226,58 +264,70 @@ function CommunityMatrices.SignedDigraph(web::FoodWeb; meta::Union{Nothing,Matri
         end
     end
     m = if meta === nothing
-        MatrixMetadata(; taxa = ["sp$i" for i in 1:S],
-                         state_variables = "species presence / trophic web",
-                         derivation = "trophic interaction signs of FoodWeb",
-                         software = "FoodWebDynamics.jl + CommunityMatrices.jl")
+        MatrixMetadata(;
+            taxa = ["sp$i" for i in 1:S],
+            state_variables = "species presence / trophic web",
+            derivation = "trophic interaction signs of FoodWeb",
+            software = "FoodWebDynamics.jl + CommunityMatrices.jl"
+        )
     else
         meta
     end
     return SignedDigraph(sgn; unknown = unk, meta = m)
 end
 
-CommunityMatrices.signed_digraph(web::FoodWeb; meta::Union{Nothing,MatrixMetadata} = nothing) =
+CommunityMatrices.signed_digraph(web::FoodWeb; meta::Union{Nothing, MatrixMetadata} = nothing) =
     SignedDigraph(web; meta = meta)
 
-function CommunityMatrices.SignedDigraph(w::ObservedWeb; meta::Union{Nothing,MatrixMetadata} = nothing)
+function CommunityMatrices.SignedDigraph(w::ObservedWeb; meta::Union{Nothing, MatrixMetadata} = nothing)
     m = if meta === nothing
-        MatrixMetadata(; taxa = copy(w.taxa),
-                         state_variables = "observed food-web taxa",
-                         derivation = "trophic interaction signs of ObservedWeb $(w.name)",
-                         software = "FoodWebDynamics.jl + CommunityMatrices.jl")
+        MatrixMetadata(;
+            taxa = copy(w.taxa),
+            state_variables = "observed food-web taxa",
+            derivation = "trophic interaction signs of ObservedWeb $(w.name)",
+            software = "FoodWebDynamics.jl + CommunityMatrices.jl"
+        )
     else
         meta
     end
     return SignedDigraph(w.web; meta = m)
 end
 
-CommunityMatrices.signed_digraph(w::ObservedWeb; meta::Union{Nothing,MatrixMetadata} = nothing) =
+CommunityMatrices.signed_digraph(w::ObservedWeb; meta::Union{Nothing, MatrixMetadata} = nothing) =
     SignedDigraph(w; meta = meta)
 
-function CommunityMatrices.signed_digraph(model::Union{FoodWebModel,ATNModel,ExtendedATN,LayeredATN},
-                                          eq::AbstractVector;
-                                          atol::Real = 1e-10,
-                                          meta::Union{Nothing,MatrixMetadata} = nothing,
-                                          kwargs...)
+function CommunityMatrices.signed_digraph(
+        model::Union{FoodWebModel, ATNModel, ExtendedATN, LayeredATN},
+        eq::AbstractVector;
+        atol::Real = 1.0e-10,
+        meta::Union{Nothing, MatrixMetadata} = nothing,
+        kwargs...
+    )
     J = FoodWebDynamics.community_jacobian(model, eq; meta = meta, kwargs...)
     return signed_digraph(J; atol = atol)
 end
 
-CommunityMatrices.SignedDigraph(model::Union{FoodWebModel,ATNModel,ExtendedATN,LayeredATN},
-                                eq::AbstractVector;
-                                atol::Real = 1e-10,
-                                meta::Union{Nothing,MatrixMetadata} = nothing,
-                                kwargs...) =
+CommunityMatrices.SignedDigraph(
+    model::Union{FoodWebModel, ATNModel, ExtendedATN, LayeredATN},
+    eq::AbstractVector;
+    atol::Real = 1.0e-10,
+    meta::Union{Nothing, MatrixMetadata} = nothing,
+    kwargs...
+) =
     signed_digraph(model, eq; atol = atol, meta = meta, kwargs...)
 
-CommunityMatrices.signed_digraph(c::Union{Community,ATNCommunity};
-                                 atol::Real = 1e-10,
-                                 meta::Union{Nothing,MatrixMetadata} = nothing) =
+CommunityMatrices.signed_digraph(
+    c::Union{Community, ATNCommunity};
+    atol::Real = 1.0e-10,
+    meta::Union{Nothing, MatrixMetadata} = nothing
+) =
     signed_digraph(FoodWebDynamics.community_jacobian(c; meta = meta); atol = atol)
 
-CommunityMatrices.SignedDigraph(c::Union{Community,ATNCommunity};
-                                atol::Real = 1e-10,
-                                meta::Union{Nothing,MatrixMetadata} = nothing) =
+CommunityMatrices.SignedDigraph(
+    c::Union{Community, ATNCommunity};
+    atol::Real = 1.0e-10,
+    meta::Union{Nothing, MatrixMetadata} = nothing
+) =
     signed_digraph(c; atol = atol, meta = meta)
 
 end

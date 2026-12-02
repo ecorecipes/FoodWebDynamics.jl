@@ -33,20 +33,28 @@ vector of [`ObservedWeb`](@ref).
 """
 function read_gateway(path::AbstractString; detritus::Symbol = :basal)
     detritus in (:basal, :drop) || throw(ArgumentError("detritus must be :basal or :drop, got $detritus"))
-    cols = ["foodweb.name", "ecosystem.type", "con.taxonomy", "res.taxonomy", "con.mass.mean.g.", "res.mass.mean.g.",
-            "con.metabolic.type", "res.metabolic.type"]
+    cols = [
+        "foodweb.name", "ecosystem.type", "con.taxonomy", "res.taxonomy", "con.mass.mean.g.", "res.mass.mean.g.",
+        "con.metabolic.type", "res.metabolic.type",
+    ]
     df = CSV.read(path, DataFrame; select = cols, stringtype = String, missingstring = ["NA", ""])
     clean(x) = x === missing ? "" : strip(String(x))
     mass(x) = x === missing || x == -999 || !(x > 0) ? NaN : Float64(x)
     out = ObservedWeb[]
     for g in groupby(df, "foodweb.name")
-        rows = unique(DataFrame((c => clean.(g[!, c]) for c in cols[[1, 2, 3, 4, 7, 8]])...,
-                                "con.mass" => mass.(g[!, "con.mass.mean.g."]), "res.mass" => mass.(g[!, "res.mass.mean.g."])))
-        logm = Dict{String,Vector{Float64}}()
-        mtype = Dict{String,String}()
+        rows = unique(
+            DataFrame(
+                (c => clean.(g[!, c]) for c in cols[[1, 2, 3, 4, 7, 8]])...,
+                "con.mass" => mass.(g[!, "con.mass.mean.g."]), "res.mass" => mass.(g[!, "res.mass.mean.g."])
+            )
+        )
+        logm = Dict{String, Vector{Float64}}()
+        mtype = Dict{String, String}()
         for r in eachrow(rows)
-            for (who, m, t) in ((r["con.taxonomy"], r["con.mass"], r["con.metabolic.type"]),
-                                (r["res.taxonomy"], r["res.mass"], r["res.metabolic.type"]))
+            for (who, m, t) in (
+                    (r["con.taxonomy"], r["con.mass"], r["con.metabolic.type"]),
+                    (r["res.taxonomy"], r["res.mass"], r["res.metabolic.type"]),
+                )
                 isempty(who) && continue
                 v = get!(logm, who, Float64[])
                 isnan(m) || push!(v, log(m))
@@ -67,8 +75,12 @@ function read_gateway(path::AbstractString; detritus::Symbol = :basal)
             nonliving(t) && (A[pos[t], :] .= false)     # non-living nodes eat nothing
         end
         m = [isempty(logm[t]) ? NaN : exp(mean(logm[t])) for t in taxa]
-        push!(out, ObservedWeb(g[1, "foodweb.name"] |> clean, rows[1, "ecosystem.type"], FoodWeb(A), taxa, m,
-                               BitVector([!nonliving(t) for t in taxa]), [mtype[t] for t in taxa]))
+        push!(
+            out, ObservedWeb(
+                g[1, "foodweb.name"] |> clean, rows[1, "ecosystem.type"], FoodWeb(A), taxa, m,
+                BitVector([!nonliving(t) for t in taxa]), [mtype[t] for t in taxa]
+            )
+        )
     end
     return out
 end
@@ -113,9 +125,11 @@ observed webs must be aggregated before computing the stability metrics.
 function trophic_species(w::ObservedWeb)
     web_q, groups = _trophic_groups(w.web, w.living)
     gmean(v) = (k = filter(!isnan, v); isempty(k) ? NaN : exp(mean(log.(k))))
-    return ObservedWeb(w.name, w.ecosystem, web_q, [join(w.taxa[g], " | ") for g in groups],
-                       [gmean(w.mass[g]) for g in groups], BitVector([w.living[g[1]] for g in groups]),
-                       [w.metabolic_type[g[1]] for g in groups])
+    return ObservedWeb(
+        w.name, w.ecosystem, web_q, [join(w.taxa[g], " | ") for g in groups],
+        [gmean(w.mass[g]) for g in groups], BitVector([w.living[g[1]] for g in groups]),
+        [w.metabolic_type[g[1]] for g in groups]
+    )
 end
 
 """

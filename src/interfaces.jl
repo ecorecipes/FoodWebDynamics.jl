@@ -1,7 +1,7 @@
 # EcologicalInterfaces adapter verbs, typed food-web management actions, pluggable
 # resilience dispatches, and DecisionAnalysis extension entry points.
 
-const _BaseFoodWebLike = Union{FoodWebModel,ATNModel,ExtendedATN,Community,ATNCommunity}
+const _BaseFoodWebLike = Union{FoodWebModel, ATNModel, ExtendedATN, Community, ATNCommunity}
 
 _base_model(m::FoodWebModel) = m
 _base_model(m::ATNModel) = m
@@ -10,7 +10,7 @@ _base_model(c::Community) = c.model
 _base_model(c::ATNCommunity) = c.model
 
 _norm_tspan(t::Real) = (0.0, Float64(t))
-_norm_tspan(t::Tuple{Real,Real}) = (Float64(t[1]), Float64(t[2]))
+_norm_tspan(t::Tuple{Real, Real}) = (Float64(t[1]), Float64(t[2]))
 function _norm_tspan(t)
     throw(ArgumentError("tspan must be a real duration or a (t0, t1) tuple, got $t"))
 end
@@ -53,24 +53,26 @@ deterministic).
 Implements all `EcologicalInterfaces` adapter verbs (`with_parameters`, `apply_action`,
 `simulate`, `outcome`) and pluggable resilience evaluation (`evaluate_resilience`).
 """
-struct FoodWebScenario{M<:_BaseFoodWebLike}
+struct FoodWebScenario{M <: _BaseFoodWebLike}
     model::M
-    u0::Union{Nothing,Vector{Float64}}
-    tspan::Tuple{Float64,Float64}
+    u0::Union{Nothing, Vector{Float64}}
+    tspan::Tuple{Float64, Float64}
     harvest_rate::Vector{Float64}
     extra_mortality::Vector{Float64}
     refuge_fraction::Float64
     management_cost::Float64
     process_noise::Float64
 
-    function FoodWebScenario(model::M;
-                             u0::Union{Nothing,AbstractVector{<:Real}}=nothing,
-                             tspan=(0.0, 100.0),
-                             harvest_rate=nothing,
-                             extra_mortality=nothing,
-                             refuge_fraction::Real=0.0,
-                             management_cost::Real=0.0,
-                             process_noise::Real=0.0) where {M<:_BaseFoodWebLike}
+    function FoodWebScenario(
+            model::M;
+            u0::Union{Nothing, AbstractVector{<:Real}} = nothing,
+            tspan = (0.0, 100.0),
+            harvest_rate = nothing,
+            extra_mortality = nothing,
+            refuge_fraction::Real = 0.0,
+            management_cost::Real = 0.0,
+            process_noise::Real = 0.0
+        ) where {M <: _BaseFoodWebLike}
         S = length(_base_model(model).mass)
         ts = _norm_tspan(tspan)
         (isfinite(ts[1]) && isfinite(ts[2]) && ts[2] >= ts[1]) ||
@@ -98,29 +100,35 @@ struct FoodWebScenario{M<:_BaseFoodWebLike}
     end
 end
 
-function FoodWebScenario(model::_BaseFoodWebLike,
-                         u0::Union{Nothing,AbstractVector{<:Real}},
-                         tspan)
-    return FoodWebScenario(model; u0=u0, tspan=tspan)
+function FoodWebScenario(
+        model::_BaseFoodWebLike,
+        u0::Union{Nothing, AbstractVector{<:Real}},
+        tspan
+    )
+    return FoodWebScenario(model; u0 = u0, tspan = tspan)
 end
 
-function FoodWebScenario(s::FoodWebScenario;
-                         model=s.model,
-                         u0=s.u0,
-                         tspan=s.tspan,
-                         harvest_rate=s.harvest_rate,
-                         extra_mortality=s.extra_mortality,
-                         refuge_fraction::Real=s.refuge_fraction,
-                         management_cost::Real=s.management_cost,
-                         process_noise::Real=s.process_noise)
-    return FoodWebScenario(model; u0=u0, tspan=tspan, harvest_rate=harvest_rate,
-                           extra_mortality=extra_mortality,
-                           refuge_fraction=refuge_fraction,
-                           management_cost=management_cost,
-                           process_noise=process_noise)
+function FoodWebScenario(
+        s::FoodWebScenario;
+        model = s.model,
+        u0 = s.u0,
+        tspan = s.tspan,
+        harvest_rate = s.harvest_rate,
+        extra_mortality = s.extra_mortality,
+        refuge_fraction::Real = s.refuge_fraction,
+        management_cost::Real = s.management_cost,
+        process_noise::Real = s.process_noise
+    )
+    return FoodWebScenario(
+        model; u0 = u0, tspan = tspan, harvest_rate = harvest_rate,
+        extra_mortality = extra_mortality,
+        refuge_fraction = refuge_fraction,
+        management_cost = management_cost,
+        process_noise = process_noise
+    )
 end
 
-const _FoodWebLike = Union{_BaseFoodWebLike,FoodWebScenario}
+const _FoodWebLike = Union{_BaseFoodWebLike, FoodWebScenario}
 
 _base_model(s::FoodWebScenario) = _base_model(s.model)
 _as_scenario(s::FoodWebScenario) = s
@@ -132,11 +140,11 @@ _total_extra_loss(s::FoodWebScenario) = _effective_harvest(s) .+ s.extra_mortali
 function Base.show(io::IO, s::FoodWebScenario)
     print(io, "FoodWebScenario(", nameof(typeof(s.model)), ", tspan=", s.tspan)
     if any(!iszero, s.harvest_rate)
-        print(io, ", max_harvest=", round(maximum(s.harvest_rate); sigdigits=4))
+        print(io, ", max_harvest=", round(maximum(s.harvest_rate); sigdigits = 4))
     end
-    s.refuge_fraction > 0.0 && print(io, ", refuge=", round(s.refuge_fraction; sigdigits=4))
-    s.management_cost > 0.0 && print(io, ", cost=", round(s.management_cost; sigdigits=4))
-    s.process_noise > 0.0 && print(io, ", noise=", round(s.process_noise; sigdigits=4))
+    s.refuge_fraction > 0.0 && print(io, ", refuge=", round(s.refuge_fraction; sigdigits = 4))
+    s.management_cost > 0.0 && print(io, ", cost=", round(s.management_cost; sigdigits = 4))
+    s.process_noise > 0.0 && print(io, ", noise=", round(s.process_noise; sigdigits = 4))
     print(io, ")")
     return nothing
 end
@@ -162,14 +170,16 @@ is further scaled by `(1 - refuge_fraction)` when combined with
 """
 struct HarvestEffort <: AbstractEcologicalAction
     effort::Float64
-    targets::Union{Symbol,Vector{Int}}
-    catchability::Union{Nothing,Vector{Float64}}
+    targets::Union{Symbol, Vector{Int}}
+    catchability::Union{Nothing, Vector{Float64}}
     cost_per_unit::Float64
 
-    function HarvestEffort(effort::Real;
-                           targets::Union{Symbol,Integer,AbstractVector{<:Integer}}=:consumers,
-                           catchability::Union{Nothing,AbstractVector{<:Real}}=nothing,
-                           cost_per_unit::Real=0.0)
+    function HarvestEffort(
+            effort::Real;
+            targets::Union{Symbol, Integer, AbstractVector{<:Integer}} = :consumers,
+            catchability::Union{Nothing, AbstractVector{<:Real}} = nothing,
+            cost_per_unit::Real = 0.0
+        )
         ef = Float64(effort)
         (isfinite(ef) && ef >= 0.0) ||
             throw(ArgumentError("effort must be finite and nonnegative, got $effort"))
@@ -222,10 +232,12 @@ struct InvasivePredatorRemoval <: AbstractEcologicalAction
     extra_mortality::Float64
     cost::Float64
 
-    function InvasivePredatorRemoval(species::Union{Integer,AbstractVector{<:Integer}};
-                                     removal_fraction::Real=1.0,
-                                     extra_mortality::Real=0.0,
-                                     cost::Real=0.0)
+    function InvasivePredatorRemoval(
+            species::Union{Integer, AbstractVector{<:Integer}};
+            removal_fraction::Real = 1.0,
+            extra_mortality::Real = 0.0,
+            cost::Real = 0.0
+        )
         sp = species isa Integer ? Int[Int(species)] : unique(Int.(collect(species)))
         isempty(sp) && throw(ArgumentError("species must specify at least one index"))
         all(>=(1), sp) || throw(ArgumentError("species indices must be >= 1"))
@@ -263,11 +275,13 @@ struct NutrientManagement <: AbstractEcologicalAction
     growth_rate_scale::Float64
     cost::Float64
 
-    function NutrientManagement(; carrying_capacity_scale::Real=1.0,
-                                nutrient_supply_scale::Real=1.0,
-                                turnover_scale::Real=1.0,
-                                growth_rate_scale::Real=1.0,
-                                cost::Real=0.0)
+    function NutrientManagement(;
+            carrying_capacity_scale::Real = 1.0,
+            nutrient_supply_scale::Real = 1.0,
+            turnover_scale::Real = 1.0,
+            growth_rate_scale::Real = 1.0,
+            cost::Real = 0.0
+        )
         kc = Float64(carrying_capacity_scale)
         ns = Float64(nutrient_supply_scale)
         ts = Float64(turnover_scale)
@@ -307,10 +321,12 @@ struct MarineProtectedArea <: AbstractEcologicalAction
     habitat_boost::Float64
     cost::Float64
 
-    function MarineProtectedArea(refuge_fraction::Real;
-                                 predation_refuge::Real=0.0,
-                                 habitat_boost::Real=1.0,
-                                 cost::Real=0.0)
+    function MarineProtectedArea(
+            refuge_fraction::Real;
+            predation_refuge::Real = 0.0,
+            habitat_boost::Real = 1.0,
+            cost::Real = 0.0
+        )
         rf = Float64(refuge_fraction)
         (isfinite(rf) && 0.0 <= rf <= 1.0) ||
             throw(ArgumentError("refuge_fraction must lie in [0, 1], got $refuge_fraction"))
@@ -340,9 +356,11 @@ struct PollutantMitigation <: AbstractEcologicalAction
     decay_scale::Float64
     cost::Float64
 
-    function PollutantMitigation(; load_scale::Real=0.5,
-                                 decay_scale::Real=1.0,
-                                 cost::Real=0.0)
+    function PollutantMitigation(;
+            load_scale::Real = 0.5,
+            decay_scale::Real = 1.0,
+            cost::Real = 0.0
+        )
         ls = Float64(load_scale)
         ds = Float64(decay_scale)
         c = Float64(cost)
@@ -368,8 +386,10 @@ struct FoodWebManagementAction{F} <: AbstractEcologicalAction
     fn::F
     cost::Float64
 
-    function FoodWebManagementAction(name::Union{Symbol,AbstractString}, fn::F;
-                                     cost::Real=0.0) where {F}
+    function FoodWebManagementAction(
+            name::Union{Symbol, AbstractString}, fn::F;
+            cost::Real = 0.0
+        ) where {F}
         c = Float64(cost)
         (isfinite(c) && c >= 0.0) ||
             throw(ArgumentError("cost must be finite and nonnegative"))
@@ -397,8 +417,10 @@ struct CompositeFoodWebAction <: AbstractEcologicalAction
     end
 end
 
-function CompositeFoodWebAction(first::AbstractEcologicalAction,
-                                rest::AbstractEcologicalAction...)
+function CompositeFoodWebAction(
+        first::AbstractEcologicalAction,
+        rest::AbstractEcologicalAction...
+    )
     return CompositeFoodWebAction(AbstractEcologicalAction[first, rest...])
 end
 
@@ -406,12 +428,14 @@ end
 # 3. to_ode_problem extensions
 # ==============================================================================
 
-function _foodweb_ode_problem(m::FoodWebModel, u0::AbstractVector, tspan,
-                              extra_loss::Union{Nothing,AbstractVector{Float64}}=nothing)
+function _foodweb_ode_problem(
+        m::FoodWebModel, u0::AbstractVector, tspan,
+        extra_loss::Union{Nothing, AbstractVector{Float64}} = nothing
+    )
     u = Vector{Float64}(u0)
     ts = _norm_tspan(tspan)
     if extra_loss === nothing || all(iszero, extra_loss)
-        return ODEProblem(ODEFunction{true}(rhs!; jac=jacobian!), u, ts, copy(m))
+        return ODEProblem(ODEFunction{true}(rhs!; jac = jacobian!), u, ts, copy(m))
     end
     loss = copy(extra_loss)
     S = length(m.mass)
@@ -422,14 +446,14 @@ function _foodweb_ode_problem(m::FoodWebModel, u0::AbstractVector, tspan,
         end
         return du
     end
-    function jac_h!(J, B, mod, t=0.0)
+    function jac_h!(J, B, mod, t = 0.0)
         jacobian!(J, B, mod, t)
         @inbounds for i in 1:S
             mod.alive[i] && (J[i, i] -= loss[i])
         end
         return J
     end
-    return ODEProblem(ODEFunction{true}(rhs_h!; jac=jac_h!), u, ts, copy(m))
+    return ODEProblem(ODEFunction{true}(rhs_h!; jac = jac_h!), u, ts, copy(m))
 end
 
 function to_ode_problem(m::FoodWebModel, u0::AbstractVector, tspan)
@@ -442,8 +466,10 @@ function to_ode_problem(c::ATNCommunity, u0::AbstractVector, tspan)
     return to_ode_problem(c.model, u0, tspan)
 end
 
-function to_ode_problem(s::FoodWebScenario, u0::AbstractVector=_default_u0(s),
-                        tspan=s.tspan)
+function to_ode_problem(
+        s::FoodWebScenario, u0::AbstractVector = _default_u0(s),
+        tspan = s.tspan
+    )
     loss = _total_extra_loss(s)
     if all(iszero, loss)
         return to_ode_problem(s.model, u0, _norm_tspan(tspan))
@@ -453,7 +479,7 @@ function to_ode_problem(s::FoodWebScenario, u0::AbstractVector=_default_u0(s),
         return _foodweb_ode_problem(s.model, u0, ts, loss)
     elseif s.model isa Community
         return _foodweb_ode_problem(s.model.model, u0, ts, loss)
-    elseif s.model isa Union{ATNModel,ATNCommunity}
+    elseif s.model isa Union{ATNModel, ATNCommunity}
         m = copy(_base_model(s.model))
         S = length(m.mass)
         lcopy = copy(loss)
@@ -466,8 +492,10 @@ function to_ode_problem(s::FoodWebScenario, u0::AbstractVector=_default_u0(s),
         end
         return ODEProblem(ODEFunction{true}(atn_rhs_h!), Vector{Float64}(u0), ts, m)
     elseif s.model isa ExtendedATN
-        x = ExtendedATN(copy(s.model.base), s.model.links, s.model.adaptation,
-                        s.model.pollutant, s.model.avoidance)
+        x = ExtendedATN(
+            copy(s.model.base), s.model.links, s.model.adaptation,
+            s.model.pollutant, s.model.avoidance
+        )
         S, _, _, ie = offsets(x)
         lcopy = copy(loss)
         function ext_rhs_h!(du, u, y, t)
@@ -495,8 +523,8 @@ function _as_species_vec(v::AbstractVector, S::Int)
     return Vector{Float64}(v)
 end
 
-function _update_bioenergetic_params(p::BioenergeticParameters, updates::Dict{Symbol,Any})
-    kw = Dict{Symbol,Any}(f => getfield(p, f) for f in fieldnames(BioenergeticParameters))
+function _update_bioenergetic_params(p::BioenergeticParameters, updates::Dict{Symbol, Any})
+    kw = Dict{Symbol, Any}(f => getfield(p, f) for f in fieldnames(BioenergeticParameters))
     for (k, v) in updates
         kw[k] = v
     end
@@ -507,7 +535,7 @@ copy_if_vec(x::AbstractVector) = copy(x)
 copy_if_vec(x) = x
 
 function _update_pollutant(pol::Pollutant, θ::NamedTuple, S::Int)
-    kw = Dict{Symbol,Any}(f => copy_if_vec(getfield(pol, f)) for f in fieldnames(Pollutant))
+    kw = Dict{Symbol, Any}(f => copy_if_vec(getfield(pol, f)) for f in fieldnames(Pollutant))
     for (k, v) in pairs(θ)
         haskey(kw, k) || throw(ArgumentError("Pollutant has no field :$k"))
         if k in (:uptake, :depuration, :sensitivity)
@@ -524,25 +552,31 @@ const _BIOENERGETIC_FIELDS = fieldnames(BioenergeticParameters)
 
 function _copy_foodweb_deep(m::FoodWebModel)
     S = length(m.mass)
-    return FoodWebModel(m.web, m.params, m.exponents, copy(m.trophic_level), copy(m.mass),
-                        copy(m.basal), copy(m.growth), copy(m.metabolism),
-                        copy(m.base_mortality), copy(m.mortality), copy(m.efficiency),
-                        copy(m.attack), copy(m.handling), [copy(r) for r in m.resources],
-                        copy(m.alive), copy(m.w), copy(m.threshold), zeros(S), zeros(S),
-                        zeros(S), [copy(a) for a in m.link_attack],
-                        [copy(a) for a in m.link_ah])
+    return FoodWebModel(
+        m.web, m.params, m.exponents, copy(m.trophic_level), copy(m.mass),
+        copy(m.basal), copy(m.growth), copy(m.metabolism),
+        copy(m.base_mortality), copy(m.mortality), copy(m.efficiency),
+        copy(m.attack), copy(m.handling), [copy(r) for r in m.resources],
+        copy(m.alive), copy(m.w), copy(m.threshold), zeros(S), zeros(S),
+        zeros(S), [copy(a) for a in m.link_attack],
+        [copy(a) for a in m.link_ah]
+    )
 end
 
 function _copy_atn_deep(m::ATNModel)
     g = m.growth isa LogisticGrowth ?
         LogisticGrowth(copy(m.growth.r), copy(m.growth.K), copy(m.growth.α)) :
-        NutrientGrowth(copy(m.growth.r), copy(m.growth.K), copy(m.growth.v),
-                       copy(m.growth.supply), m.growth.turnover)
-    return ATNModel(m.web, copy(m.mass), copy(m.basal), g, copy(m.metabolism),
-                    copy(m.base_mortality), copy(m.mortality), copy(m.rate),
-                    copy(m.numerator), copy(m.denominator), copy(m.half_saturation),
-                    copy(m.interference), copy(m.hill), copy(m.efficiency),
-                    copy(m.alive), copy(m.threshold), [copy(r) for r in m.resources])
+        NutrientGrowth(
+            copy(m.growth.r), copy(m.growth.K), copy(m.growth.v),
+            copy(m.growth.supply), m.growth.turnover
+        )
+    return ATNModel(
+        m.web, copy(m.mass), copy(m.basal), g, copy(m.metabolism),
+        copy(m.base_mortality), copy(m.mortality), copy(m.rate),
+        copy(m.numerator), copy(m.denominator), copy(m.half_saturation),
+        copy(m.interference), copy(m.hill), copy(m.efficiency),
+        copy(m.alive), copy(m.threshold), [copy(r) for r in m.resources]
+    )
 end
 
 function _copy_model_deep(m::FoodWebModel)
@@ -551,16 +585,22 @@ end
 _copy_model_deep(m::ATNModel) = _copy_atn_deep(m)
 function _copy_model_deep(x::ExtendedATN)
     pol = x.pollutant === nothing ? nothing :
-          Pollutant(copy(x.pollutant.uptake), copy(x.pollutant.depuration),
-                    copy(x.pollutant.sensitivity), x.pollutant.assimilation,
-                    x.pollutant.decay, x.pollutant.load, x.pollutant.peak,
-                    x.pollutant.width)
-    return ExtendedATN(_copy_atn_deep(x.base), copy(x.links), x.adaptation, pol,
-                       x.avoidance)
+        Pollutant(
+            copy(x.pollutant.uptake), copy(x.pollutant.depuration),
+            copy(x.pollutant.sensitivity), x.pollutant.assimilation,
+            x.pollutant.decay, x.pollutant.load, x.pollutant.peak,
+            x.pollutant.width
+        )
+    return ExtendedATN(
+        _copy_atn_deep(x.base), copy(x.links), x.adaptation, pol,
+        x.avoidance
+    )
 end
 function _copy_model_deep(c::Community)
-    return Community(_copy_foodweb_deep(c.model), copy(c.B), c.initial_richness,
-                     c.dynamic_richness)
+    return Community(
+        _copy_foodweb_deep(c.model), copy(c.B), c.initial_richness,
+        c.dynamic_richness
+    )
 end
 function _copy_model_deep(c::ATNCommunity)
     return ATNCommunity(_copy_atn_deep(c.model), copy(c.u))
@@ -568,8 +608,8 @@ end
 
 function _update_foodweb_model(m::FoodWebModel, θ::NamedTuple)
     S = length(m.mass)
-    bp_updates = Dict{Symbol,Any}()
-    direct = Pair{Symbol,Any}[]
+    bp_updates = Dict{Symbol, Any}()
+    direct = Pair{Symbol, Any}[]
     for (k, v) in pairs(θ)
         if k in _BIOENERGETIC_FIELDS
             bp_updates[k] = v
@@ -584,7 +624,7 @@ function _update_foodweb_model(m::FoodWebModel, θ::NamedTuple)
     else
         new_p = _update_bioenergetic_params(m.params, bp_updates)
         mass_arg = haskey(bp_updates, :Z) ? nothing : m.mass
-        rebuilt = FoodWebModel(m.web, new_p, m.exponents; mass=mass_arg)
+        rebuilt = FoodWebModel(m.web, new_p, m.exponents; mass = mass_arg)
         copyto!(rebuilt.alive, m.alive)
         copyto!(rebuilt.mortality, m.mortality)
         update_diets!(rebuilt)
@@ -603,7 +643,7 @@ function _update_foodweb_model(m::FoodWebModel, θ::NamedTuple)
             if v isa Real
                 for i in 1:S
                     m2.metabolism[i] = (m2.basal[i] && !m2.params.plant_metabolism) ? 0.0 :
-                                       Float64(v) * m2.mass[i]^m2.params.metabolic_exponent
+                        Float64(v) * m2.mass[i]^m2.params.metabolic_exponent
                 end
             else
                 copyto!(m2.metabolism, _as_species_vec(v, S))
@@ -629,7 +669,7 @@ function _update_atn_model(m::ATNModel, θ::NamedTuple)
     turnover_new = g isa NutrientGrowth ? g.turnover : nothing
 
     # Apply x before y if both are given so rate = x * y uses the updated x.
-    ordered = sort(collect(pairs(θ)); by=kv -> kv[1] === :y ? 2 : kv[1] === :T ? 3 : 1)
+    ordered = sort(collect(pairs(θ)); by = kv -> kv[1] === :y ? 2 : kv[1] === :T ? 3 : 1)
     for (k, v) in ordered
         if k === :K
             if g isa LogisticGrowth
@@ -675,11 +715,11 @@ function _update_atn_model(m::ATNModel, θ::NamedTuple)
                 K_new .*= arrhenius(0.71, Tval)
             end
         elseif k === :D || k === :turnover
-            g isa NutrientGrowth ||
+            turnover_new === nothing &&
                 throw(ArgumentError("parameter :$k requires a NutrientGrowth ATNModel"))
             turnover_new = Float64(v)
         elseif k === :S || k === :supply || k === :nutrient_supply
-            g isa NutrientGrowth ||
+            supply_new === nothing &&
                 throw(ArgumentError("parameter :$k requires a NutrientGrowth ATNModel"))
             if v isa Real
                 fill!(supply_new, Float64(v))
@@ -708,13 +748,20 @@ function _update_atn_model(m::ATNModel, θ::NamedTuple)
             throw(ArgumentError("unknown parameter :$k for ATNModel"))
         end
     end
-    new_g = g isa LogisticGrowth ?
-            LogisticGrowth(r_new, K_new, copy(g.α)) :
-            NutrientGrowth(r_new, K_new, copy(g.v), supply_new, turnover_new)
-    return ATNModel(m2.web, m2.mass, m2.basal, new_g, m2.metabolism, m2.base_mortality,
-                    m2.mortality, m2.rate, m2.numerator, m2.denominator, m2.half_saturation,
-                    m2.interference, m2.hill, m2.efficiency, m2.alive, m2.threshold,
-                    m2.resources)
+    new_g = if g isa LogisticGrowth
+        LogisticGrowth(r_new, K_new, copy(g.α))
+    else
+        NutrientGrowth(
+            r_new, K_new, copy(g.v), supply_new::Vector{Float64},
+            turnover_new::Float64
+        )
+    end
+    return ATNModel(
+        m2.web, m2.mass, m2.basal, new_g, m2.metabolism, m2.base_mortality,
+        m2.mortality, m2.rate, m2.numerator, m2.denominator, m2.half_saturation,
+        m2.interference, m2.hill, m2.efficiency, m2.alive, m2.threshold,
+        m2.resources
+    )
 end
 
 function _extract_scenario_keys(θ::NamedTuple)
@@ -748,9 +795,11 @@ function _extract_scenario_keys(θ::NamedTuple)
         end
     end
     rest = NamedTuple{Tuple(rest_keys)}(Tuple(rest_vals))
-    scen_kw = (u0=u0, tspan=tspan, harvest_rate=harvest_rate,
-               extra_mortality=extra_mortality, refuge_fraction=refuge_fraction,
-               management_cost=management_cost, process_noise=process_noise)
+    scen_kw = (
+        u0 = u0, tspan = tspan, harvest_rate = harvest_rate,
+        extra_mortality = extra_mortality, refuge_fraction = refuge_fraction,
+        management_cost = management_cost, process_noise = process_noise,
+    )
     return rest, scen_kw
 end
 
@@ -765,14 +814,16 @@ end
 EcologicalInterfaces.with_parameters(m::_FoodWebLike, ::Nothing) = m
 
 function _wrap_with_scen_kw(m::_BaseFoodWebLike, scen_kw)
-    return FoodWebScenario(m;
-                           u0=scen_kw.u0,
-                           tspan=something(scen_kw.tspan, (0.0, 100.0)),
-                           harvest_rate=scen_kw.harvest_rate,
-                           extra_mortality=scen_kw.extra_mortality,
-                           refuge_fraction=something(scen_kw.refuge_fraction, 0.0),
-                           management_cost=something(scen_kw.management_cost, 0.0),
-                           process_noise=something(scen_kw.process_noise, 0.0))
+    return FoodWebScenario(
+        m;
+        u0 = scen_kw.u0,
+        tspan = something(scen_kw.tspan, (0.0, 100.0)),
+        harvest_rate = scen_kw.harvest_rate,
+        extra_mortality = scen_kw.extra_mortality,
+        refuge_fraction = something(scen_kw.refuge_fraction, 0.0),
+        management_cost = something(scen_kw.management_cost, 0.0),
+        process_noise = something(scen_kw.process_noise, 0.0)
+    )
 end
 
 function EcologicalInterfaces.with_parameters(m::FoodWebModel, θ::NamedTuple)
@@ -824,10 +875,13 @@ function EcologicalInterfaces.with_parameters(x::ExtendedATN, θ::NamedTuple)
         end
     end
     if !isempty(pol_keys)
-        pol = _update_pollutant(pol, NamedTuple{Tuple(pol_keys)}(Tuple(pol_vals)), S)
+        pol_cur = pol
+        pol_cur === nothing &&
+            throw(ArgumentError("cannot patch pollutant fields when ExtendedATN has no pollutant"))
+        pol = _update_pollutant(pol_cur, NamedTuple{Tuple(pol_keys)}(Tuple(pol_vals)), S)
     end
     base2 = isempty(base_keys) ? _copy_atn_deep(x.base) :
-            _update_atn_model(x.base, NamedTuple{Tuple(base_keys)}(Tuple(base_vals)))
+        _update_atn_model(x.base, NamedTuple{Tuple(base_keys)}(Tuple(base_vals)))
     x2 = ExtendedATN(base2, copy(x.links), adaptation, pol, avoidance)
     return _has_scenario_override(scen_kw) ? _wrap_with_scen_kw(x2, scen_kw) : x2
 end
@@ -838,11 +892,13 @@ function EcologicalInterfaces.with_parameters(c::Community, θ::NamedTuple)
     m2 = isempty(rest) ? _copy_foodweb_deep(c.model) : _update_foodweb_model(c.model, rest)
     B2 = scen_kw.u0 === nothing ? copy(c.B) : scen_kw.u0
     c2 = Community(m2, B2, c.initial_richness, c.dynamic_richness)
-    scen_only = (u0=nothing, tspan=scen_kw.tspan, harvest_rate=scen_kw.harvest_rate,
-                 extra_mortality=scen_kw.extra_mortality,
-                 refuge_fraction=scen_kw.refuge_fraction,
-                 management_cost=scen_kw.management_cost,
-                 process_noise=scen_kw.process_noise)
+    scen_only = (
+        u0 = nothing, tspan = scen_kw.tspan, harvest_rate = scen_kw.harvest_rate,
+        extra_mortality = scen_kw.extra_mortality,
+        refuge_fraction = scen_kw.refuge_fraction,
+        management_cost = scen_kw.management_cost,
+        process_noise = scen_kw.process_noise,
+    )
     return _has_scenario_override(scen_only) ? _wrap_with_scen_kw(c2, scen_only) : c2
 end
 
@@ -858,11 +914,13 @@ function EcologicalInterfaces.with_parameters(c::ATNCommunity, θ::NamedTuple)
         scen_kw.u0
     end
     c2 = ATNCommunity(m2, u2)
-    scen_only = (u0=nothing, tspan=scen_kw.tspan, harvest_rate=scen_kw.harvest_rate,
-                 extra_mortality=scen_kw.extra_mortality,
-                 refuge_fraction=scen_kw.refuge_fraction,
-                 management_cost=scen_kw.management_cost,
-                 process_noise=scen_kw.process_noise)
+    scen_only = (
+        u0 = nothing, tspan = scen_kw.tspan, harvest_rate = scen_kw.harvest_rate,
+        extra_mortality = scen_kw.extra_mortality,
+        refuge_fraction = scen_kw.refuge_fraction,
+        management_cost = scen_kw.management_cost,
+        process_noise = scen_kw.process_noise,
+    )
     return _has_scenario_override(scen_only) ? _wrap_with_scen_kw(c2, scen_only) : c2
 end
 
@@ -870,25 +928,31 @@ function EcologicalInterfaces.with_parameters(s::FoodWebScenario, θ::NamedTuple
     isempty(θ) && return s
     rest, scen_kw = _extract_scenario_keys(θ)
     m2 = isempty(rest) ? _copy_model_deep(s.model) :
-         EcologicalInterfaces.with_parameters(s.model, rest)
+        EcologicalInterfaces.with_parameters(s.model, rest)
     if m2 isa FoodWebScenario
         m2 = m2.model
     end
-    return FoodWebScenario(m2;
-                           u0=scen_kw.u0 === nothing ?
-                              (s.u0 === nothing ? nothing : copy(s.u0)) :
-                              scen_kw.u0,
-                           tspan=something(scen_kw.tspan, s.tspan),
-                           harvest_rate=scen_kw.harvest_rate === nothing ?
-                                        copy(s.harvest_rate) : scen_kw.harvest_rate,
-                           extra_mortality=scen_kw.extra_mortality === nothing ?
-                                           copy(s.extra_mortality) :
-                                           scen_kw.extra_mortality,
-                           refuge_fraction=something(scen_kw.refuge_fraction,
-                                                     s.refuge_fraction),
-                           management_cost=something(scen_kw.management_cost,
-                                                     s.management_cost),
-                           process_noise=something(scen_kw.process_noise, s.process_noise))
+    return FoodWebScenario(
+        m2;
+        u0 = scen_kw.u0 === nothing ?
+            (s.u0 === nothing ? nothing : copy(s.u0)) :
+            scen_kw.u0,
+        tspan = something(scen_kw.tspan, s.tspan),
+        harvest_rate = scen_kw.harvest_rate === nothing ?
+            copy(s.harvest_rate) : scen_kw.harvest_rate,
+        extra_mortality = scen_kw.extra_mortality === nothing ?
+            copy(s.extra_mortality) :
+            scen_kw.extra_mortality,
+        refuge_fraction = something(
+            scen_kw.refuge_fraction,
+            s.refuge_fraction
+        ),
+        management_cost = something(
+            scen_kw.management_cost,
+            s.management_cost
+        ),
+        process_noise = something(scen_kw.process_noise, s.process_noise)
+    )
 end
 
 # ==============================================================================
@@ -938,7 +1002,7 @@ function _remove_species(s::FoodWebScenario, idx)
             u0[i] = 0.0
         end
     end
-    return FoodWebScenario(s; model=m2, u0=u0)
+    return FoodWebScenario(s; model = m2, u0 = u0)
 end
 
 function _apply_mortality(c::Community, v)
@@ -960,14 +1024,16 @@ function _apply_mortality(m::ATNModel, v)
     return m2
 end
 function _apply_mortality(x::ExtendedATN, v)
-    return ExtendedATN(_apply_mortality(x.base, v), copy(x.links), x.adaptation,
-                       x.pollutant, x.avoidance)
+    return ExtendedATN(
+        _apply_mortality(x.base, v), copy(x.links), x.adaptation,
+        x.pollutant, x.avoidance
+    )
 end
 function _apply_mortality(s::FoodWebScenario, v)
-    return FoodWebScenario(s; model=_apply_mortality(s.model, v))
+    return FoodWebScenario(s; model = _apply_mortality(s.model, v))
 end
 
-function _resolve_harvest_targets(m::Union{FoodWebModel,ATNModel}, targets)
+function _resolve_harvest_targets(m::Union{FoodWebModel, ATNModel}, targets)
     S = length(m.mass)
     if targets isa Vector{Int}
         all(i -> 1 <= i <= S, targets) ||
@@ -981,10 +1047,12 @@ function _resolve_harvest_targets(m::Union{FoodWebModel,ATNModel}, targets)
         return findall(.!m.basal)
     elseif targets === :top_predators
         A = m.web.A
-        tops = [i
+        tops = [
+            i
                 for i in 1:S
                 if m.alive[i] && !m.basal[i] &&
-                   !any(c -> c != i && m.alive[c] && A[c, i], 1:S)]
+                !any(c -> c != i && m.alive[c] && A[c, i], 1:S)
+        ]
         if !isempty(tops)
             return tops
         end
@@ -993,17 +1061,19 @@ function _resolve_harvest_targets(m::Union{FoodWebModel,ATNModel}, targets)
         isempty(cons) && return Int[]
         L = _model_trophic_levels(m)
         maxL = maximum(L[i] for i in cons)
-        return [i for i in cons if L[i] >= maxL - 1e-8]
+        return [i for i in cons if L[i] >= maxL - 1.0e-8]
     end
     throw(ArgumentError("unsupported harvest targets $targets"))
 end
 
-function _scale_nutrients_or_K(m::FoodWebModel, kc::Float64, ns::Float64, ts::Float64,
-                               gr::Float64)
-    updates = Dict{Symbol,Any}()
+function _scale_nutrients_or_K(
+        m::FoodWebModel, kc::Float64, ns::Float64, ts::Float64,
+        gr::Float64
+    )
+    updates = Dict{Symbol, Any}()
     kc != 1.0 && (updates[:K] = m.params.K * kc)
     m2 = isempty(updates) ? _copy_foodweb_deep(m) :
-         _update_foodweb_model(m, NamedTuple{Tuple(keys(updates))}(Tuple(values(updates))))
+        _update_foodweb_model(m, NamedTuple{Tuple(keys(updates))}(Tuple(values(updates))))
     if gr != 1.0
         for i in eachindex(m2.growth)
             m2.basal[i] && (m2.growth[i] *= gr)
@@ -1012,8 +1082,10 @@ function _scale_nutrients_or_K(m::FoodWebModel, kc::Float64, ns::Float64, ts::Fl
     return m2
 end
 
-function _scale_nutrients_or_K(m::ATNModel, kc::Float64, ns::Float64, ts::Float64,
-                               gr::Float64)
+function _scale_nutrients_or_K(
+        m::ATNModel, kc::Float64, ns::Float64, ts::Float64,
+        gr::Float64
+    )
     m2 = _copy_atn_deep(m)
     g = m2.growth
     if g isa LogisticGrowth
@@ -1027,24 +1099,36 @@ function _scale_nutrients_or_K(m::ATNModel, kc::Float64, ns::Float64, ts::Float6
         turnover_new = g.turnover * ts
         new_g = NutrientGrowth(r_new, copy(g.K), copy(g.v), supply_new, turnover_new)
     end
-    return ATNModel(m2.web, m2.mass, m2.basal, new_g, m2.metabolism, m2.base_mortality,
-                    m2.mortality, m2.rate, m2.numerator, m2.denominator, m2.half_saturation,
-                    m2.interference, m2.hill, m2.efficiency, m2.alive, m2.threshold,
-                    m2.resources)
+    return ATNModel(
+        m2.web, m2.mass, m2.basal, new_g, m2.metabolism, m2.base_mortality,
+        m2.mortality, m2.rate, m2.numerator, m2.denominator, m2.half_saturation,
+        m2.interference, m2.hill, m2.efficiency, m2.alive, m2.threshold,
+        m2.resources
+    )
 end
 
-function _scale_nutrients_or_K(x::ExtendedATN, kc::Float64, ns::Float64, ts::Float64,
-                               gr::Float64)
-    return ExtendedATN(_scale_nutrients_or_K(x.base, kc, ns, ts, gr), copy(x.links),
-                       x.adaptation, x.pollutant, x.avoidance)
+function _scale_nutrients_or_K(
+        x::ExtendedATN, kc::Float64, ns::Float64, ts::Float64,
+        gr::Float64
+    )
+    return ExtendedATN(
+        _scale_nutrients_or_K(x.base, kc, ns, ts, gr), copy(x.links),
+        x.adaptation, x.pollutant, x.avoidance
+    )
 end
-function _scale_nutrients_or_K(c::Community, kc::Float64, ns::Float64, ts::Float64,
-                               gr::Float64)
-    return Community(_scale_nutrients_or_K(c.model, kc, ns, ts, gr), copy(c.B),
-                     c.initial_richness, c.dynamic_richness)
+function _scale_nutrients_or_K(
+        c::Community, kc::Float64, ns::Float64, ts::Float64,
+        gr::Float64
+    )
+    return Community(
+        _scale_nutrients_or_K(c.model, kc, ns, ts, gr), copy(c.B),
+        c.initial_richness, c.dynamic_richness
+    )
 end
-function _scale_nutrients_or_K(c::ATNCommunity, kc::Float64, ns::Float64, ts::Float64,
-                               gr::Float64)
+function _scale_nutrients_or_K(
+        c::ATNCommunity, kc::Float64, ns::Float64, ts::Float64,
+        gr::Float64
+    )
     return ATNCommunity(_scale_nutrients_or_K(c.model, kc, ns, ts, gr), copy(c.u))
 end
 
@@ -1064,12 +1148,16 @@ function _scale_predation(m::ATNModel, factor::Float64)
     return m2
 end
 function _scale_predation(x::ExtendedATN, factor::Float64)
-    return ExtendedATN(_scale_predation(x.base, factor), copy(x.links), x.adaptation,
-                       x.pollutant, x.avoidance)
+    return ExtendedATN(
+        _scale_predation(x.base, factor), copy(x.links), x.adaptation,
+        x.pollutant, x.avoidance
+    )
 end
 function _scale_predation(c::Community, factor::Float64)
-    return Community(_scale_predation(c.model, factor), copy(c.B), c.initial_richness,
-                     c.dynamic_richness)
+    return Community(
+        _scale_predation(c.model, factor), copy(c.B), c.initial_richness,
+        c.dynamic_richness
+    )
 end
 function _scale_predation(c::ATNCommunity, factor::Float64)
     return ATNCommunity(_scale_predation(c.model, factor), copy(c.u))
@@ -1091,8 +1179,10 @@ function _eradicate_without_equilibrate(m::ATNModel, idxs::Vector{Int})
     return m2
 end
 function _eradicate_without_equilibrate(x::ExtendedATN, idxs::Vector{Int})
-    return ExtendedATN(_eradicate_without_equilibrate(x.base, idxs), copy(x.links),
-                       x.adaptation, x.pollutant, x.avoidance)
+    return ExtendedATN(
+        _eradicate_without_equilibrate(x.base, idxs), copy(x.links),
+        x.adaptation, x.pollutant, x.avoidance
+    )
 end
 function _eradicate_without_equilibrate(c::Community, idxs::Vector{Int})
     m2 = _eradicate_without_equilibrate(c.model, idxs)
@@ -1127,11 +1217,13 @@ function EcologicalInterfaces.apply_action(prob::_FoodWebLike, act::HarvestEffor
         q = act.catchability === nothing ? 1.0 : act.catchability[i]
         h[i] = act.effort * q
     end
-    return FoodWebScenario(scen;
-                           model=_copy_model_deep(scen.model),
-                           harvest_rate=h,
-                           management_cost=scen.management_cost +
-                                           act.effort * act.cost_per_unit)
+    return FoodWebScenario(
+        scen;
+        model = _copy_model_deep(scen.model),
+        harvest_rate = h,
+        management_cost = scen.management_cost +
+            act.effort * act.cost_per_unit
+    )
 end
 
 function EcologicalInterfaces.apply_action(prob::_FoodWebLike, act::InvasivePredatorRemoval)
@@ -1148,11 +1240,13 @@ function EcologicalInterfaces.apply_action(prob::_FoodWebLike, act::InvasivePred
                 u0_new[i] = 0.0
             end
         end
-        return FoodWebScenario(scen;
-                               model=m2,
-                               u0=u0_new,
-                               extra_mortality=em_new,
-                               management_cost=scen.management_cost + act.cost)
+        return FoodWebScenario(
+            scen;
+            model = m2,
+            u0 = u0_new,
+            extra_mortality = em_new,
+            management_cost = scen.management_cost + act.cost
+        )
     end
     m2 = _copy_model_deep(scen.model)
     u0_new = scen.u0 === nothing ? _default_u0(m2) : copy(scen.u0)
@@ -1161,21 +1255,27 @@ function EcologicalInterfaces.apply_action(prob::_FoodWebLike, act::InvasivePred
         u0_new[i] *= keep
         em_new[i] += act.extra_mortality
     end
-    return FoodWebScenario(scen;
-                           model=m2,
-                           u0=u0_new,
-                           extra_mortality=em_new,
-                           management_cost=scen.management_cost + act.cost)
+    return FoodWebScenario(
+        scen;
+        model = m2,
+        u0 = u0_new,
+        extra_mortality = em_new,
+        management_cost = scen.management_cost + act.cost
+    )
 end
 
 function EcologicalInterfaces.apply_action(prob::_FoodWebLike, act::NutrientManagement)
     scen = _as_scenario(prob)
-    m2 = _scale_nutrients_or_K(scen.model, act.carrying_capacity_scale,
-                               act.nutrient_supply_scale, act.turnover_scale,
-                               act.growth_rate_scale)
-    return FoodWebScenario(scen;
-                           model=m2,
-                           management_cost=scen.management_cost + act.cost)
+    m2 = _scale_nutrients_or_K(
+        scen.model, act.carrying_capacity_scale,
+        act.nutrient_supply_scale, act.turnover_scale,
+        act.growth_rate_scale
+    )
+    return FoodWebScenario(
+        scen;
+        model = m2,
+        management_cost = scen.management_cost + act.cost
+    )
 end
 
 function EcologicalInterfaces.apply_action(prob::_FoodWebLike, act::MarineProtectedArea)
@@ -1188,27 +1288,35 @@ function EcologicalInterfaces.apply_action(prob::_FoodWebLike, act::MarineProtec
         m2 = _scale_nutrients_or_K(m2, act.habitat_boost, act.habitat_boost, 1.0, 1.0)
     end
     rf_new = 1.0 - (1.0 - scen.refuge_fraction) * (1.0 - act.refuge_fraction)
-    return FoodWebScenario(scen;
-                           model=m2,
-                           refuge_fraction=rf_new,
-                           management_cost=scen.management_cost + act.cost)
+    return FoodWebScenario(
+        scen;
+        model = m2,
+        refuge_fraction = rf_new,
+        management_cost = scen.management_cost + act.cost
+    )
 end
 
 function EcologicalInterfaces.apply_action(prob::_FoodWebLike, act::PollutantMitigation)
     scen = _as_scenario(prob)
     m2 = if scen.model isa ExtendedATN && scen.model.pollutant !== nothing
         pol0 = scen.model.pollutant
-        pol2 = Pollutant(copy(pol0.uptake), copy(pol0.depuration), copy(pol0.sensitivity),
-                         pol0.assimilation, pol0.decay * act.decay_scale,
-                         pol0.load * act.load_scale, pol0.peak, pol0.width)
-        ExtendedATN(_copy_atn_deep(scen.model.base), copy(scen.model.links),
-                    scen.model.adaptation, pol2, scen.model.avoidance)
+        pol2 = Pollutant(
+            copy(pol0.uptake), copy(pol0.depuration), copy(pol0.sensitivity),
+            pol0.assimilation, pol0.decay * act.decay_scale,
+            pol0.load * act.load_scale, pol0.peak, pol0.width
+        )
+        ExtendedATN(
+            _copy_atn_deep(scen.model.base), copy(scen.model.links),
+            scen.model.adaptation, pol2, scen.model.avoidance
+        )
     else
         _copy_model_deep(scen.model)
     end
-    return FoodWebScenario(scen;
-                           model=m2,
-                           management_cost=scen.management_cost + act.cost)
+    return FoodWebScenario(
+        scen;
+        model = m2,
+        management_cost = scen.management_cost + act.cost
+    )
 end
 
 function EcologicalInterfaces.apply_action(prob::_FoodWebLike, act::FoodWebManagementAction)
@@ -1217,7 +1325,7 @@ function EcologicalInterfaces.apply_action(prob::_FoodWebLike, act::FoodWebManag
         return res
     end
     scen = _as_scenario(res)
-    return FoodWebScenario(scen; management_cost=scen.management_cost + act.cost)
+    return FoodWebScenario(scen; management_cost = scen.management_cost + act.cost)
 end
 
 function EcologicalInterfaces.apply_action(prob::_FoodWebLike, act::CompositeFoodWebAction)
@@ -1243,8 +1351,10 @@ function EcologicalInterfaces.apply_action(m::_FoodWebLike, action::NamedTuple)
         push!(param_vals, v)
     end
     if !isempty(param_keys)
-        cur = EcologicalInterfaces.with_parameters(cur,
-                                                   NamedTuple{Tuple(param_keys)}(Tuple(param_vals)))
+        cur = EcologicalInterfaces.with_parameters(
+            cur,
+            NamedTuple{Tuple(param_keys)}(Tuple(param_vals))
+        )
     end
     if haskey(action, :mortality)
         cur = _apply_mortality(cur, action.mortality)
@@ -1254,7 +1364,7 @@ function EcologicalInterfaces.apply_action(m::_FoodWebLike, action::NamedTuple)
     end
     if haskey(action, :tspan)
         ts = _norm_tspan(action.tspan)
-        cur = FoodWebScenario(cur; tspan=ts)
+        cur = FoodWebScenario(cur; tspan = ts)
     end
     return cur
 end
@@ -1292,14 +1402,18 @@ function _atn_extinction_callback(m::ATNModel)
         end
         return SciMLBase.derivative_discontinuity!(integ, true)
     end
-    return DiscreteCallback((u, t, integ) -> dying(u), extinguish!;
-                            save_positions=(false, false))
+    return DiscreteCallback(
+        (u, t, integ) -> dying(u), extinguish!;
+        save_positions = (false, false)
+    )
 end
 
-function _simulate_foodweb(m::FoodWebModel, u0::AbstractVector, tspan;
-                           extra_loss::Union{Nothing,AbstractVector{Float64}}=nothing,
-                           alg=Tsit5(), reltol::Real=1e-8, abstol::Real=1e-10,
-                           kwargs...)
+function _simulate_foodweb(
+        m::FoodWebModel, u0::AbstractVector, tspan;
+        extra_loss::Union{Nothing, AbstractVector{Float64}} = nothing,
+        alg = Tsit5(), reltol::Real = 1.0e-8, abstol::Real = 1.0e-10,
+        kwargs...
+    )
     m_sim = copy(m)
     u = Vector{Float64}(u0)
     for i in eachindex(u)
@@ -1309,14 +1423,18 @@ function _simulate_foodweb(m::FoodWebModel, u0::AbstractVector, tspan;
         end
     end
     prob = _foodweb_ode_problem(m_sim, u, _norm_tspan(tspan), extra_loss)
-    return SciMLBase.solve(prob, alg; callback=extinction_callback(), reltol=reltol,
-                           abstol=abstol, kwargs...)
+    return SciMLBase.solve(
+        prob, alg; callback = extinction_callback(), reltol = reltol,
+        abstol = abstol, kwargs...
+    )
 end
 
-function _simulate_atn(m::ATNModel, u0::AbstractVector, tspan;
-                       extra_loss::Union{Nothing,AbstractVector{Float64}}=nothing,
-                       alg=Tsit5(), reltol::Real=1e-8, abstol::Real=1e-10,
-                       kwargs...)
+function _simulate_atn(
+        m::ATNModel, u0::AbstractVector, tspan;
+        extra_loss::Union{Nothing, AbstractVector{Float64}} = nothing,
+        alg = Tsit5(), reltol::Real = 1.0e-8, abstol::Real = 1.0e-10,
+        kwargs...
+    )
     m_sim = copy(m)
     u = Vector{Float64}(u0)
     S = length(m_sim.mass)
@@ -1343,20 +1461,26 @@ function _simulate_atn(m::ATNModel, u0::AbstractVector, tspan;
         end
         ODEProblem(ODEFunction{true}(atn_rhs_h!), u, ts, m_sim)
     end
-    return SciMLBase.solve(prob, alg; callback=_atn_extinction_callback(m_sim),
-                           reltol=reltol, abstol=abstol, kwargs...)
+    return SciMLBase.solve(
+        prob, alg; callback = _atn_extinction_callback(m_sim),
+        reltol = reltol, abstol = abstol, kwargs...
+    )
 end
 
-function _simulate_extended(x::ExtendedATN, u0::AbstractVector, tspan;
-                            extra_loss::Union{Nothing,AbstractVector{Float64}}=nothing,
-                            saveat=Float64[], reltol::Real=1e-8, abstol::Real=1e-10,
-                            alg=Tsit5(), kwargs...)
+function _simulate_extended(
+        x::ExtendedATN, u0::AbstractVector, tspan;
+        extra_loss::Union{Nothing, AbstractVector{Float64}} = nothing,
+        saveat = Float64[], reltol::Real = 1.0e-8, abstol::Real = 1.0e-10,
+        alg = Tsit5(), kwargs...
+    )
     S = length(x.base.mass)
     u = length(u0) == S ? initial_state(x, u0) : Vector{Float64}(u0)
     ts = _norm_tspan(tspan)
     if extra_loss === nothing || all(iszero, extra_loss)
-        sol, _ = simulate(x, u, ts; saveat=saveat, reltol=reltol, abstol=abstol,
-                          alg=alg)
+        sol, _ = simulate(
+            x, u, ts; saveat = saveat, reltol = reltol, abstol = abstol,
+            alg = alg
+        )
         return sol
     end
     y = ExtendedATN(copy(x.base), x.links, x.adaptation, x.pollutant, x.avoidance)
@@ -1378,6 +1502,7 @@ function _simulate_extended(x::ExtendedATN, u0::AbstractVector, tspan;
                 y.pollutant === nothing || (integ.u[ie + 1 + i] = 0.0)
             end
         end
+        return
     end
     loss = copy(extra_loss)
     function ext_rhs_h!(du, st, p, t)
@@ -1392,42 +1517,56 @@ function _simulate_extended(x::ExtendedATN, u0::AbstractVector, tspan;
     end
     stops = y.pollutant === nothing ? Float64[] : [y.pollutant.peak]
     prob = ODEProblem(ODEFunction{true}(ext_rhs_h!), u, ts, y)
-    sol = SciMLBase.solve(prob, alg;
-                          callback=DiscreteCallback((st, t, i) -> dying(st), extinguish!),
-                          saveat=saveat, reltol=reltol, abstol=abstol, tstops=stops,
-                          kwargs...)
+    sol = SciMLBase.solve(
+        prob, alg;
+        callback = DiscreteCallback((st, t, i) -> dying(st), extinguish!),
+        saveat = saveat, reltol = reltol, abstol = abstol, tstops = stops,
+        kwargs...
+    )
     SciMLBase.successful_retcode(sol) ||
         error("the integration of the extended ATN stopped early (retcode $(sol.retcode))")
     return sol
 end
 
-function EcologicalInterfaces.simulate(m::FoodWebModel; rng=nothing, u0=nothing,
-                                       tspan=(0.0, 100.0), kwargs...)
+function EcologicalInterfaces.simulate(
+        m::FoodWebModel; rng = nothing, u0 = nothing,
+        tspan = (0.0, 100.0), kwargs...
+    )
     return _simulate_foodweb(m, u0 === nothing ? _default_u0(m) : u0, tspan; kwargs...)
 end
 
-function EcologicalInterfaces.simulate(m::ATNModel; rng=nothing, u0=nothing,
-                                       tspan=(0.0, 100.0), kwargs...)
+function EcologicalInterfaces.simulate(
+        m::ATNModel; rng = nothing, u0 = nothing,
+        tspan = (0.0, 100.0), kwargs...
+    )
     return _simulate_atn(m, u0 === nothing ? _default_u0(m) : u0, tspan; kwargs...)
 end
 
-function EcologicalInterfaces.simulate(x::ExtendedATN; rng=nothing, u0=nothing,
-                                       tspan=(0.0, 100.0), kwargs...)
+function EcologicalInterfaces.simulate(
+        x::ExtendedATN; rng = nothing, u0 = nothing,
+        tspan = (0.0, 100.0), kwargs...
+    )
     return _simulate_extended(x, u0 === nothing ? _default_u0(x) : u0, tspan; kwargs...)
 end
 
-function EcologicalInterfaces.simulate(c::Community; rng=nothing, u0=nothing,
-                                       tspan=(0.0, 100.0), kwargs...)
+function EcologicalInterfaces.simulate(
+        c::Community; rng = nothing, u0 = nothing,
+        tspan = (0.0, 100.0), kwargs...
+    )
     return _simulate_foodweb(c.model, u0 === nothing ? c.B : u0, tspan; kwargs...)
 end
 
-function EcologicalInterfaces.simulate(c::ATNCommunity; rng=nothing, u0=nothing,
-                                       tspan=(0.0, 100.0), kwargs...)
+function EcologicalInterfaces.simulate(
+        c::ATNCommunity; rng = nothing, u0 = nothing,
+        tspan = (0.0, 100.0), kwargs...
+    )
     return _simulate_atn(c.model, u0 === nothing ? c.u : u0, tspan; kwargs...)
 end
 
-function EcologicalInterfaces.simulate(s::FoodWebScenario; rng=nothing, u0=nothing,
-                                       tspan=nothing, kwargs...)
+function EcologicalInterfaces.simulate(
+        s::FoodWebScenario; rng = nothing, u0 = nothing,
+        tspan = nothing, kwargs...
+    )
     u_use = u0 === nothing ? _default_u0(s) : Vector{Float64}(u0)
     ts_use = tspan === nothing ? s.tspan : _norm_tspan(tspan)
     bm = _base_model(s)
@@ -1446,15 +1585,15 @@ function EcologicalInterfaces.simulate(s::FoodWebScenario; rng=nothing, u0=nothi
     loss = _total_extra_loss(s)
     extra = all(iszero, loss) ? nothing : loss
     if s.model isa FoodWebModel
-        return _simulate_foodweb(s.model, u_use, ts_use; extra_loss=extra, kwargs...)
+        return _simulate_foodweb(s.model, u_use, ts_use; extra_loss = extra, kwargs...)
     elseif s.model isa Community
-        return _simulate_foodweb(s.model.model, u_use, ts_use; extra_loss=extra, kwargs...)
+        return _simulate_foodweb(s.model.model, u_use, ts_use; extra_loss = extra, kwargs...)
     elseif s.model isa ATNModel
-        return _simulate_atn(s.model, u_use, ts_use; extra_loss=extra, kwargs...)
+        return _simulate_atn(s.model, u_use, ts_use; extra_loss = extra, kwargs...)
     elseif s.model isa ATNCommunity
-        return _simulate_atn(s.model.model, u_use, ts_use; extra_loss=extra, kwargs...)
+        return _simulate_atn(s.model.model, u_use, ts_use; extra_loss = extra, kwargs...)
     else
-        return _simulate_extended(s.model, u_use, ts_use; extra_loss=extra, kwargs...)
+        return _simulate_extended(s.model, u_use, ts_use; extra_loss = extra, kwargs...)
     end
 end
 
@@ -1468,8 +1607,10 @@ function _model_trophic_levels(m::ATNModel)
     return L === nothing ? [m.basal[i] ? 1.0 : 2.0 for i in eachindex(m.mass)] : L
 end
 
-function _trapezoidal_harvest_yield(sol::SciMLBase.AbstractSciMLSolution,
-                                    h_eff::AbstractVector{Float64})
+function _trapezoidal_harvest_yield(
+        sol::SciMLBase.AbstractSciMLSolution,
+        h_eff::AbstractVector{Float64}
+    )
     all(iszero, h_eff) && return 0.0
     n = length(sol.t)
     n < 2 && return 0.0
@@ -1495,9 +1636,11 @@ function _trapezoidal_harvest_yield(sol::SciMLBase.AbstractSciMLSolution,
     return yield
 end
 
-function _foodweb_outcome(m::Union{FoodWebModel,ATNModel}, u::AbstractVector;
-                          harvest_yield::Float64=0.0,
-                          management_cost::Float64=0.0)
+function _foodweb_outcome(
+        m::Union{FoodWebModel, ATNModel}, u::AbstractVector;
+        harvest_yield::Float64 = 0.0,
+        management_cost::Float64 = 0.0
+    )
     S = length(m.mass)
     L = _model_trophic_levels(m)
     total = 0.0
@@ -1525,35 +1668,41 @@ function _foodweb_outcome(m::Union{FoodWebModel,ATNModel}, u::AbstractVector;
     end
     min_guild = has_consumers ? min(basal_b, consumer_b) : basal_b
     mean_tl = total > 0.0 ? tl_weighted / total : 0.0
-    return (total_biomass=total,
-            richness=Float64(n_alive),
-            persistence=S == 0 ? 0.0 : n_alive / S,
-            basal_biomass=basal_b,
-            consumer_biomass=consumer_b,
-            min_guild_biomass=min_guild,
-            min_biomass=n_alive == 0 ? 0.0 : min_b,
-            harvest_yield=harvest_yield,
-            mean_trophic_level=mean_tl,
-            management_cost=management_cost)
+    return (
+        total_biomass = total,
+        richness = Float64(n_alive),
+        persistence = S == 0 ? 0.0 : n_alive / S,
+        basal_biomass = basal_b,
+        consumer_biomass = consumer_b,
+        min_guild_biomass = min_guild,
+        min_biomass = n_alive == 0 ? 0.0 : min_b,
+        harvest_yield = harvest_yield,
+        mean_trophic_level = mean_tl,
+        management_cost = management_cost,
+    )
 end
 
 EcologicalInterfaces.outcome(c::Community) = _foodweb_outcome(c.model, c.B)
 EcologicalInterfaces.outcome(c::ATNCommunity) = _foodweb_outcome(c.model, c.u)
 
-function EcologicalInterfaces.outcome(prob::_FoodWebLike,
-                                      sol::SciMLBase.AbstractSciMLSolution)
+function EcologicalInterfaces.outcome(
+        prob::_FoodWebLike,
+        sol::SciMLBase.AbstractSciMLSolution
+    )
     u_end = isempty(sol.u) ? _default_u0(prob) : sol.u[end]
     m_sol = hasproperty(sol, :prob) && hasproperty(sol.prob, :p) &&
-            sol.prob.p isa Union{FoodWebModel,ATNModel,ExtendedATN} ?
-            _base_model(sol.prob.p) : _base_model(prob)
+        sol.prob.p isa Union{FoodWebModel, ATNModel, ExtendedATN} ?
+        _base_model(sol.prob.p) : _base_model(prob)
     yield = prob isa FoodWebScenario ?
-            _trapezoidal_harvest_yield(sol, _effective_harvest(prob)) : 0.0
+        _trapezoidal_harvest_yield(sol, _effective_harvest(prob)) : 0.0
     cost = prob isa FoodWebScenario ? prob.management_cost : 0.0
-    return _foodweb_outcome(m_sol, u_end; harvest_yield=yield, management_cost=cost)
+    return _foodweb_outcome(m_sol, u_end; harvest_yield = yield, management_cost = cost)
 end
 
-function EcologicalInterfaces.outcome(prob::_FoodWebLike,
-                                      res::Tuple{SciMLBase.AbstractSciMLSolution,Any})
+function EcologicalInterfaces.outcome(
+        prob::_FoodWebLike,
+        res::Tuple{SciMLBase.AbstractSciMLSolution, Any}
+    )
     return EcologicalInterfaces.outcome(prob, res[1])
 end
 
@@ -1561,33 +1710,43 @@ end
 # 9. ResilienceCore.linearise & EcologicalInterfaces.evaluate_resilience
 # ==============================================================================
 
-function _linearise_target(m::Union{FoodWebModel,ATNModel,ExtendedATN}, eq::AbstractVector;
-                           t::Real=0.0, living_only::Bool=true)
+function _linearise_target(
+        m::Union{FoodWebModel, ATNModel, ExtendedATN}, eq::AbstractVector;
+        t::Real = 0.0, living_only::Bool = true
+    )
     if m isa ExtendedATN
-        return ResilienceCore.linearise(m, eq; t=t, living_only=living_only)
+        return ResilienceCore.linearise(m, eq; t = t, living_only = living_only)
     end
-    return ResilienceCore.linearise(m, eq; living_only=living_only)
+    return ResilienceCore.linearise(m, eq; living_only = living_only)
 end
-function _linearise_target(c::Community, eq::AbstractVector; t::Real=0.0,
-                           living_only::Bool=true)
-    return ResilienceCore.linearise(c.model, eq; living_only=living_only)
+function _linearise_target(
+        c::Community, eq::AbstractVector; t::Real = 0.0,
+        living_only::Bool = true
+    )
+    return ResilienceCore.linearise(c.model, eq; living_only = living_only)
 end
-function _linearise_target(c::ATNCommunity, eq::AbstractVector; t::Real=0.0,
-                           living_only::Bool=true)
-    return ResilienceCore.linearise(c.model, eq; living_only=living_only)
+function _linearise_target(
+        c::ATNCommunity, eq::AbstractVector; t::Real = 0.0,
+        living_only::Bool = true
+    )
+    return ResilienceCore.linearise(c.model, eq; living_only = living_only)
 end
 
-function ResilienceCore.linearise(s::FoodWebScenario, eq::AbstractVector; t::Real=0.0,
-                                  living_only::Bool=true)
-    op = _linearise_target(s.model, eq; t=t, living_only=living_only)
+function ResilienceCore.linearise(
+        s::FoodWebScenario, eq::AbstractVector; t::Real = 0.0,
+        living_only::Bool = true
+    )
+    op = _linearise_target(s.model, eq; t = t, living_only = living_only)
     loss = _total_extra_loss(s)
     all(iszero, loss) && return op
     J = copy(op.J)
     bm = _base_model(s)
     S = length(bm.mass)
-    idx = _active_indices(s.model isa Community ? s.model.model :
-                          s.model isa ATNCommunity ? s.model.model : s.model;
-                          living_only=living_only)
+    idx = _active_indices(
+        s.model isa Community ? s.model.model :
+            s.model isa ATNCommunity ? s.model.model : s.model;
+        living_only = living_only
+    )
     if s.model isa ExtendedATN && s.model.pollutant !== nothing
         _, _, _, ie = offsets(s.model)
         for (pos, state_i) in enumerate(idx)
@@ -1608,8 +1767,10 @@ function ResilienceCore.linearise(s::FoodWebScenario, eq::AbstractVector; t::Rea
     return ResilienceCore.ContinuousJacobian(J, op.equilibrium)
 end
 
-function _resolve_resilience_equilibrium(target::_FoodWebLike,
-                                         eq::Union{Nothing,AbstractVector{<:Real}})
+function _resolve_resilience_equilibrium(
+        target::_FoodWebLike,
+        eq::Union{Nothing, AbstractVector{<:Real}}
+    )
     if eq !== nothing
         return target, Float64.(collect(eq))
     elseif target isa Community
@@ -1617,21 +1778,21 @@ function _resolve_resilience_equilibrium(target::_FoodWebLike,
     elseif target isa ATNCommunity
         return target, copy(target.u)
     elseif target isa FoodWebScenario && target.u0 === nothing &&
-           all(iszero, _total_extra_loss(target)) && target.model isa Community
+            all(iszero, _total_extra_loss(target)) && target.model isa Community
         return target, copy(target.model.B)
     elseif target isa FoodWebScenario && target.u0 === nothing &&
-           all(iszero, _total_extra_loss(target)) && target.model isa ATNCommunity
+            all(iszero, _total_extra_loss(target)) && target.model isa ATNCommunity
         return target, copy(target.model.u)
     end
     sim_target = target isa FoodWebScenario ?
-                 FoodWebScenario(target; process_noise=0.0) : target
+        FoodWebScenario(target; process_noise = 0.0) : target
     sol = EcologicalInterfaces.simulate(sim_target)
     u_eq = copy(sol.u[end])
     if hasproperty(sol, :prob) && hasproperty(sol.prob, :p) &&
-       sol.prob.p isa Union{FoodWebModel,ATNModel,ExtendedATN}
+            sol.prob.p isa Union{FoodWebModel, ATNModel, ExtendedATN}
         eff_model = sol.prob.p
         if target isa FoodWebScenario
-            eff_target = FoodWebScenario(target; model=eff_model, u0=u_eq)
+            eff_target = FoodWebScenario(target; model = eff_model, u0 = u_eq)
             return eff_target, u_eq
         end
         return eff_model, u_eq
@@ -1639,20 +1800,24 @@ function _resolve_resilience_equilibrium(target::_FoodWebLike,
     return target, u_eq
 end
 
-function _linearise_for_resilience(target::_FoodWebLike, eq::Vector{Float64};
-                                   living_only::Bool=true)
+function _linearise_for_resilience(
+        target::_FoodWebLike, eq::Vector{Float64};
+        living_only::Bool = true
+    )
     if target isa FoodWebScenario
-        return ResilienceCore.linearise(target, eq; living_only=living_only)
+        return ResilienceCore.linearise(target, eq; living_only = living_only)
     end
-    return _linearise_target(target, eq; living_only=living_only)
+    return _linearise_target(target, eq; living_only = living_only)
 end
 
-function _integrated_biomass_debt(ts::AbstractVector{<:Real},
-                                  us::AbstractVector{<:AbstractVector{<:Real}},
-                                  S::Int,
-                                  baseline_biomass::Float64,
-                                  horizon::Float64,
-                                  normalized::Bool)
+function _integrated_biomass_debt(
+        ts::AbstractVector{<:Real},
+        us::AbstractVector{<:AbstractVector{<:Real}},
+        S::Int,
+        baseline_biomass::Float64,
+        horizon::Float64,
+        normalized::Bool
+    )
     n = length(ts)
     b = Vector{Float64}(undef, n)
     @inbounds for k in 1:n
@@ -1673,69 +1838,97 @@ function _integrated_biomass_debt(ts::AbstractVector{<:Real},
     end
     mean_debt = horizon > 0.0 ? raw / horizon : NaN
     frac_debt = (baseline_biomass > 0.0 && horizon > 0.0) ?
-                raw / (baseline_biomass * horizon) : NaN
+        raw / (baseline_biomass * horizon) : NaN
     val = normalized ? frac_debt : raw
     return val, raw, mean_debt, frac_debt, b[end]
 end
 
 if isdefined(EcologicalInterfaces, :evaluate_resilience)
-    function EcologicalInterfaces.evaluate_resilience(def::EcologicalInterfaces.AsymptoticResilience,
-                                                      target::_FoodWebLike;
-                                                      eq::Union{Nothing,
-                                                                AbstractVector{<:Real}}=nothing,
-                                                      living_only::Bool=true)
+    function EcologicalInterfaces.evaluate_resilience(
+            def::EcologicalInterfaces.AsymptoticResilience,
+            target::_FoodWebLike;
+            eq::Union{
+                Nothing,
+                AbstractVector{<:Real},
+            } = nothing,
+            living_only::Bool = true
+        )
         eff_target, u_eq = _resolve_resilience_equilibrium(target, eq)
-        op = _linearise_for_resilience(eff_target, u_eq; living_only=living_only)
+        op = _linearise_for_resilience(eff_target, u_eq; living_only = living_only)
         if isempty(op.J)
-            return EcologicalInterfaces.ResilienceEstimate(NaN, def,
-                                                           :asymptotic_return_rate;
-                                                           metadata=(;
-                                                                     max_real_eigval=NaN,
-                                                                     is_stable=false,
-                                                                     richness=0,
-                                                                     equilibrium=u_eq))
+            return EcologicalInterfaces.ResilienceEstimate(
+                NaN, def,
+                :asymptotic_return_rate;
+                metadata = (;
+                    max_real_eigval = NaN,
+                    is_stable = false,
+                    richness = 0,
+                    equilibrium = u_eq,
+                )
+            )
         end
         ret_rate = ResilienceCore.resilience(op)
-        return EcologicalInterfaces.ResilienceEstimate(ret_rate, def,
-                                                       :asymptotic_return_rate;
-                                                       metadata=(;
-                                                                 max_real_eigval=-ret_rate,
-                                                                 is_stable=(ret_rate >
-                                                                            0.0),
-                                                                 richness=richness(_base_model(eff_target)),
-                                                                 equilibrium=u_eq))
+        return EcologicalInterfaces.ResilienceEstimate(
+            ret_rate, def,
+            :asymptotic_return_rate;
+            metadata = (;
+                max_real_eigval = -ret_rate,
+                is_stable = (
+                    ret_rate >
+                        0.0
+                ),
+                richness = richness(_base_model(eff_target)),
+                equilibrium = u_eq,
+            )
+        )
     end
 
-    function EcologicalInterfaces.evaluate_resilience(def::EcologicalInterfaces.TransientReactivity,
-                                                      target::_FoodWebLike;
-                                                      eq::Union{Nothing,
-                                                                AbstractVector{<:Real}}=nothing,
-                                                      living_only::Bool=true)
+    function EcologicalInterfaces.evaluate_resilience(
+            def::EcologicalInterfaces.TransientReactivity,
+            target::_FoodWebLike;
+            eq::Union{
+                Nothing,
+                AbstractVector{<:Real},
+            } = nothing,
+            living_only::Bool = true
+        )
         eff_target, u_eq = _resolve_resilience_equilibrium(target, eq)
-        op = _linearise_for_resilience(eff_target, u_eq; living_only=living_only)
+        op = _linearise_for_resilience(eff_target, u_eq; living_only = living_only)
         if isempty(op.J)
-            return EcologicalInterfaces.ResilienceEstimate(NaN, def, :transient_reactivity;
-                                                           metadata=(;
-                                                                     is_reactive=false,
-                                                                     richness=0,
-                                                                     equilibrium=u_eq))
+            return EcologicalInterfaces.ResilienceEstimate(
+                NaN, def, :transient_reactivity;
+                metadata = (;
+                    is_reactive = false,
+                    richness = 0,
+                    equilibrium = u_eq,
+                )
+            )
         end
         r0 = ResilienceCore.reactivity(op)
-        return EcologicalInterfaces.ResilienceEstimate(r0, def, :transient_reactivity;
-                                                       metadata=(;
-                                                                 is_reactive=(r0 > 0.0),
-                                                                 richness=richness(_base_model(eff_target)),
-                                                                 equilibrium=u_eq))
+        return EcologicalInterfaces.ResilienceEstimate(
+            r0, def, :transient_reactivity;
+            metadata = (;
+                is_reactive = (r0 > 0.0),
+                richness = richness(_base_model(eff_target)),
+                equilibrium = u_eq,
+            )
+        )
     end
 
-    function EcologicalInterfaces.evaluate_resilience(def::EcologicalInterfaces.RecoveryDebtResilience,
-                                                      target::_FoodWebLike;
-                                                      eq::Union{Nothing,
-                                                                AbstractVector{<:Real}}=nothing,
-                                                      pulse_fraction::Real=0.5,
-                                                      u_perturbed::Union{Nothing,
-                                                                         AbstractVector{<:Real}}=nothing,
-                                                      horizon::Union{Nothing,Real}=nothing)
+    function EcologicalInterfaces.evaluate_resilience(
+            def::EcologicalInterfaces.RecoveryDebtResilience,
+            target::_FoodWebLike;
+            eq::Union{
+                Nothing,
+                AbstractVector{<:Real},
+            } = nothing,
+            pulse_fraction::Real = 0.5,
+            u_perturbed::Union{
+                Nothing,
+                AbstractVector{<:Real},
+            } = nothing,
+            horizon::Union{Nothing, Real} = nothing
+        )
         pf = Float64(pulse_fraction)
         (isfinite(pf) && 0.0 <= pf < 1.0) ||
             throw(ArgumentError("pulse_fraction must lie in [0, 1), got $pulse_fraction"))
@@ -1765,21 +1958,27 @@ if isdefined(EcologicalInterfaces, :evaluate_resilience)
         end
         # Ensure recovery trajectory is deterministic regardless of scenario process_noise
         sim_target = eff_target isa FoodWebScenario ?
-                     FoodWebScenario(eff_target; process_noise=0.0) : eff_target
-        sol = EcologicalInterfaces.simulate(sim_target; u0=u_start, tspan=(0.0, H))
-        val, raw, mean_debt, frac_debt, final_b = _integrated_biomass_debt(sol.t, sol.u, S,
-                                                                           B_star, H,
-                                                                           def.normalized)
-        return EcologicalInterfaces.ResilienceEstimate(val, def, :recovery_debt;
-                                                       horizon=H,
-                                                       counterfactual=B_star,
-                                                       metadata=(; raw_debt=raw,
-                                                                 mean_debt=mean_debt,
-                                                                 fractional_debt=frac_debt,
-                                                                 normalized=def.normalized,
-                                                                 baseline_biomass=B_star,
-                                                                 final_biomass=final_b,
-                                                                 pulse_fraction=pf))
+            FoodWebScenario(eff_target; process_noise = 0.0) : eff_target
+        sol = EcologicalInterfaces.simulate(sim_target; u0 = u_start, tspan = (0.0, H))
+        val, raw, mean_debt, frac_debt, final_b = _integrated_biomass_debt(
+            sol.t, sol.u, S,
+            B_star, H,
+            def.normalized
+        )
+        return EcologicalInterfaces.ResilienceEstimate(
+            val, def, :recovery_debt;
+            horizon = H,
+            counterfactual = B_star,
+            metadata = (;
+                raw_debt = raw,
+                mean_debt = mean_debt,
+                fractional_debt = frac_debt,
+                normalized = def.normalized,
+                baseline_biomass = B_star,
+                final_biomass = final_b,
+                pulse_fraction = pf,
+            )
+        )
     end
 end
 
@@ -1799,7 +1998,7 @@ food-web simulation outcomes (`:total_biomass`, `:richness`, `:persistence`,
 
 Requires `using DecisionAnalysis` (extension `FoodWebDynamicsDecisionAnalysisExt`).
 """
-function foodweb_utility(metric::Symbol=:total_biomass; kwargs...)
+function foodweb_utility(metric::Symbol = :total_biomass; kwargs...)
     ext = Base.get_extension(FoodWebDynamics, :FoodWebDynamicsDecisionAnalysisExt)
     ext === nothing &&
         error("foodweb_utility requires DecisionAnalysis.jl: load it with `using DecisionAnalysis`.")

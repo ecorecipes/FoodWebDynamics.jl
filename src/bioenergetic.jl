@@ -58,7 +58,7 @@ Base.@kwdef struct BioenergeticParameters
     eta_consumer::Float64 = -0.6
     eta_resource::Float64 = 0.5
     exponent_cv::Float64 = 0.1
-    extinction_threshold::Float64 = 1e-6
+    extinction_threshold::Float64 = 1.0e-6
     plant_metabolism::Bool = false
     renormalise_diet::Bool = false
 end
@@ -85,8 +85,10 @@ deviation `p.exponent_cv` times the absolute mean.
 """
 function draw_exponents(rng::AbstractRNG, p::BioenergeticParameters)
     draw(μ) = μ + p.exponent_cv * abs(μ) * randn(rng)
-    return AllometricExponents(draw(p.alpha_consumer), draw(p.alpha_resource), draw(p.eta_consumer),
-                               draw(p.eta_resource))
+    return AllometricExponents(
+        draw(p.alpha_consumer), draw(p.alpha_resource), draw(p.eta_consumer),
+        draw(p.eta_resource)
+    )
 end
 draw_exponents(p::BioenergeticParameters) = draw_exponents(Random.default_rng(), p)
 
@@ -131,8 +133,10 @@ mutable struct FoodWebModel
     link_ah::Vector{Vector{Float64}}
 end
 
-function FoodWebModel(web::FoodWeb, p::BioenergeticParameters, ex::AllometricExponents;
-                      mass::Union{Nothing,AbstractVector{<:Real}} = nothing)
+function FoodWebModel(
+        web::FoodWeb, p::BioenergeticParameters, ex::AllometricExponents;
+        mass::Union{Nothing, AbstractVector{<:Real}} = nothing
+    )
     S = richness(web)
     L = trophic_levels(web)
     L === nothing && throw(ArgumentError("trophic levels of this web are undefined"))
@@ -155,14 +159,16 @@ function FoodWebModel(web::FoodWeb, p::BioenergeticParameters, ex::AllometricExp
     for i in 1:S, j in 1:S
         web.A[i, j] || continue
         a[i, j] = basal[j] ? p.a0_plant * m[i]^ex.alpha_consumer :
-                  p.a0 * m[i]^ex.alpha_consumer * m[j]^ex.alpha_resource
+            p.a0 * m[i]^ex.alpha_consumer * m[j]^ex.alpha_resource
         h[i, j] = p.h0 * m[i]^ex.eta_consumer * m[j]^ex.eta_resource
     end
     res = [findall(web.A[i, :]) for i in 1:S]
     la = [a[i, res[i]] for i in 1:S]
     lah = [a[i, res[i]] .* h[i, res[i]] for i in 1:S]
-    model = FoodWebModel(web, p, ex, L, m, basal, Float64.(basal), x, d, ones(S), e, a, h, res,
-                         trues(S), zeros(S), p.extinction_threshold .* m, zeros(S), zeros(S), zeros(S), la, lah)
+    model = FoodWebModel(
+        web, p, ex, L, m, basal, Float64.(basal), x, d, ones(S), e, a, h, res,
+        trues(S), zeros(S), p.extinction_threshold .* m, zeros(S), zeros(S), zeros(S), la, lah
+    )
     update_diets!(model)
     return model
 end

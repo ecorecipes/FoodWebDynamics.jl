@@ -2,10 +2,12 @@
 # interface for `Community`.
 
 function Base.copy(m::FoodWebModel)
-    return FoodWebModel(m.web, m.params, m.exponents, m.trophic_level, m.mass, m.basal, m.growth, m.metabolism,
-                        m.base_mortality, copy(m.mortality), m.efficiency, m.attack, m.handling, m.resources,
-                        copy(m.alive), copy(m.w), m.threshold, zeros(length(m.Bp)), zeros(length(m.Bp)), zeros(length(m.Bp)),
-                        m.link_attack, m.link_ah)
+    return FoodWebModel(
+        m.web, m.params, m.exponents, m.trophic_level, m.mass, m.basal, m.growth, m.metabolism,
+        m.base_mortality, copy(m.mortality), m.efficiency, m.attack, m.handling, m.resources,
+        copy(m.alive), copy(m.w), m.threshold, zeros(length(m.Bp)), zeros(length(m.Bp)), zeros(length(m.Bp)),
+        m.link_attack, m.link_ah
+    )
 end
 
 """
@@ -16,7 +18,7 @@ The steady-state settings used after a perturbation. Integration is limited to `
 community is oscillating, and its state at that time is used. SI §10 does not say how
 non-stationary perturbed states were treated.
 """
-const PERTURBATION_STEADY = SteadyStateOptions(tmax = 1e4, maxiters = 2 * 10^5, stall = 1e3)
+const PERTURBATION_STEADY = SteadyStateOptions(tmax = 1.0e4, maxiters = 2 * 10^5, stall = 1.0e3)
 
 # Move `model` (already modified) to its new steady state from `B`. A Newton step from the old
 # equilibrium is accepted when it lands on a stable point with all survivors above threshold

@@ -35,8 +35,10 @@ function reaction_network(model::FoodWebModel, B = nothing; name::Symbol = :food
         end
     end
     rn = complete(ReactionSystem(rxs, t, X, [μ; q; K]; name = name, combinatoric_ratelaws = false))
-    pmap = Dict([μ[k] => model.mortality[i] for (k, i) in enumerate(idx)]..., q => model.params.q,
-                K => model.params.K)
+    pmap = Dict(
+        [μ[k] => model.mortality[i] for (k, i) in enumerate(idx)]..., q => model.params.q,
+        K => model.params.K
+    )
     u0 = B === nothing ? nothing : Dict(X[k] => B[i] for (k, i) in enumerate(idx))
     return (network = rn, species = X, mortality = μ, u0 = u0, parameters = pmap)
 end

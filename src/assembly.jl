@@ -23,10 +23,10 @@ from it).
 Base.@kwdef struct SteadyStateOptions{A}
     alg::A = Tsit5()
     window::Float64 = 100.0
-    tolerance::Float64 = 5e-4
-    tmax::Float64 = 1e6
-    abstol::Float64 = 1e-10
-    reltol::Float64 = 1e-8
+    tolerance::Float64 = 5.0e-4
+    tmax::Float64 = 1.0e6
+    abstol::Float64 = 1.0e-10
+    reltol::Float64 = 1.0e-8
     polish::Bool = true
     early_polish::Float64 = 20.0
     early_polish_distance::Float64 = 0.05
@@ -62,9 +62,11 @@ function settle!(model::FoodWebModel, B0::AbstractVector; options::SteadyStateOp
     any(model.alive) || return (B, true)
     f = ODEFunction{true}(rhs!; jac = jacobian!)
     prob = ODEProblem(f, B, (0.0, options.tmax), model)
-    integ = SciMLBase.init(prob, options.alg; callback = extinction_callback(), abstol = options.abstol,
-                           reltol = options.reltol, save_everystep = false, save_start = false,
-                           save_end = false, maxiters = options.maxiters)
+    integ = SciMLBase.init(
+        prob, options.alg; callback = extinction_callback(), abstol = options.abstol,
+        reltol = options.reltol, save_everystep = false, save_start = false,
+        save_end = false, maxiters = options.maxiters
+    )
     prev = copy(integ.u)
     prev_alive = copy(model.alive)
     converged = false
@@ -86,8 +88,8 @@ function settle!(model::FoodWebModel, B0::AbstractVector; options::SteadyStateOp
                 Bn = copy(u)
                 Bn[.!model.alive] .= 0.0
                 if polish!(model, Bn) &&
-                   maximum((abs(log(Bn[i]) - log(u[i])) for i in eachindex(u) if model.alive[i]); init = 0.0) <
-                   options.early_polish_distance
+                        maximum((abs(log(Bn[i]) - log(u[i])) for i in eachindex(u) if model.alive[i]); init = 0.0) <
+                        options.early_polish_distance
                     return (Bn, true)
                 end
             end
@@ -115,7 +117,7 @@ Refine `B` in place to an equilibrium of the living species by Newton's method. 
 if it converged to a point where every living species is above its extinction threshold and
 the Jacobian is locally stable (every eigenvalue has negative real part).
 """
-function polish!(model::FoodWebModel, B::AbstractVector; maxiter::Integer = 50, tol::Real = 1e-11)
+function polish!(model::FoodWebModel, B::AbstractVector; maxiter::Integer = 50, tol::Real = 1.0e-11)
     idx = findall(model.alive)
     isempty(idx) && return true
     S = length(B)
@@ -134,7 +136,7 @@ function polish!(model::FoodWebModel, B::AbstractVector; maxiter::Integer = 50, 
         B[idx] .= x
     end
     rhs!(f, B, model, 0.0)
-    maximum(abs, f[idx]) < 1e3 * tol || return false
+    maximum(abs, f[idx]) < 1.0e3 * tol || return false
     all(i -> B[i] > model.threshold[i], idx) || return false
     return maximum(real, eigvals(jacobian(B, model))) < 0
 end
@@ -212,9 +214,11 @@ The 90% rule is applied as SI §9 orders it, after isolated plants are removed, 
 those. Applying the rule before the removal would let about 4% of communities fall below the
 floor; none of the published ones does.
 """
-function assemble_community(rng::AbstractRNG, S::Integer; params::BioenergeticParameters = BioenergeticParameters(),
-                            C::Real = 0.15, survival::Real = 0.9, initial_biomass = (0.05, 1.0),
-                            options::SteadyStateOptions = SteadyStateOptions())
+function assemble_community(
+        rng::AbstractRNG, S::Integer; params::BioenergeticParameters = BioenergeticParameters(),
+        C::Real = 0.15, survival::Real = 0.9, initial_biomass = (0.05, 1.0),
+        options::SteadyStateOptions = SteadyStateOptions()
+    )
     web = niche_model(rng, S, C)
     ex = draw_exponents(rng, params)
     trophic_levels(web) === nothing && return (nothing, :trophic_levels)
@@ -228,7 +232,7 @@ function assemble_community(rng::AbstractRNG, S::Integer; params::BioenergeticPa
     isempty(iso) || kill!(model, B, iso)
     richness(model) > 0 || return (nothing, :empty)
     richness(model) ≥ floor(Int, survival * S) || return (nothing, :extinctions)
-    -maximum(real, eigvals(jacobian(B, model))) > 1e-9 || return (nothing, :neutral)   # return rate −Re λ₁
+    -maximum(real, eigvals(jacobian(B, model))) > 1.0e-9 || return (nothing, :neutral)   # return rate −Re λ₁
     return (Community(model, B, S, nd), :ok)
 end
 assemble_community(S::Integer; kwargs...) = assemble_community(Random.default_rng(), S; kwargs...)

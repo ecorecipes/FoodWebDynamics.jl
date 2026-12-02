@@ -30,22 +30,24 @@ An open dynamical layer of an allometric trophic network:
 Evaluate a standalone layer with [`layer_rhs!`](@ref) or compose layers with
 [`compose_layers`](@ref) / [`⊕`](@ref).
 """
-struct ATNLayer{P,F}
+struct ATNLayer{P, F}
     name::Symbol
-    slots::Vector{Pair{Symbol,Int}}
+    slots::Vector{Pair{Symbol, Int}}
     reads::Vector{Symbol}
     optional_reads::Vector{Symbol}
     writes::Vector{Symbol}
     params::P
     rhs!::F
-    function ATNLayer(name::Symbol,
-                      slots::AbstractVector{<:Pair{Symbol,<:Integer}},
-                      reads::AbstractVector{Symbol},
-                      writes::AbstractVector{Symbol},
-                      params::P,
-                      rhs!::F;
-                      optional_reads::AbstractVector{Symbol} = Symbol[]) where {P,F}
-        parsed_slots = Pair{Symbol,Int}[]
+    function ATNLayer(
+            name::Symbol,
+            slots::AbstractVector{<:Pair{Symbol, <:Integer}},
+            reads::AbstractVector{Symbol},
+            writes::AbstractVector{Symbol},
+            params::P,
+            rhs!::F;
+            optional_reads::AbstractVector{Symbol} = Symbol[]
+        ) where {P, F}
+        parsed_slots = Pair{Symbol, Int}[]
         seen = Set{Symbol}()
         for (k, d) in slots
             d >= 0 || throw(ArgumentError("slot :$k must have nonnegative dimension, got $d"))
@@ -53,14 +55,16 @@ struct ATNLayer{P,F}
             push!(seen, k)
             push!(parsed_slots, k => Int(d))
         end
-        return new{P,F}(name, parsed_slots, unique(Symbol[reads...]),
-                        unique(Symbol[optional_reads...]), unique(Symbol[writes...]),
-                        params, rhs!)
+        return new{P, F}(
+            name, parsed_slots, unique(Symbol[reads...]),
+            unique(Symbol[optional_reads...]), unique(Symbol[writes...]),
+            params, rhs!
+        )
     end
 end
 
-function _build_layout(slots::AbstractVector{Pair{Symbol,Int}})
-    layout = Dict{Symbol,UnitRange{Int}}()
+function _build_layout(slots::AbstractVector{Pair{Symbol, Int}})
+    layout = Dict{Symbol, UnitRange{Int}}()
     offset = 0
     for (name, dim) in slots
         layout[name] = (offset + 1):(offset + dim)
@@ -90,7 +94,7 @@ State slots to which `layer` adds tendencies.
 """
 write_ports(layer::ATNLayer) = copy(layer.writes)
 
-function _check_layer_ports(layer::ATNLayer, layout::AbstractDict{Symbol,UnitRange{Int}})
+function _check_layer_ports(layer::ATNLayer, layout::AbstractDict{Symbol, UnitRange{Int}})
     missing_reads = [p for p in layer.reads if !haskey(layout, p)]
     isempty(missing_reads) ||
         throw(ArgumentError("ATNLayer :$(layer.name) requires missing read port(s) $missing_reads"))
@@ -122,7 +126,7 @@ function layer_rhs!(du, u, layer::ATNLayer, t::Real = 0.0)
     return du
 end
 
-function layer_rhs!(du, u, layer::ATNLayer, t::Real, layout::AbstractDict{Symbol,UnitRange{Int}})
+function layer_rhs!(du, u, layer::ATNLayer, t::Real, layout::AbstractDict{Symbol, UnitRange{Int}})
     _check_layer_ports(layer, layout)
     layer.rhs!(du, u, layout, layer.params, t)
     return du
@@ -138,8 +142,8 @@ Evaluate its combined vector field with [`layered_rhs!`](@ref).
 struct LayeredATN
     name::Symbol
     layers::Vector{ATNLayer}
-    slots::Vector{Pair{Symbol,Int}}
-    layout::Dict{Symbol,UnitRange{Int}}
+    slots::Vector{Pair{Symbol, Int}}
+    layout::Dict{Symbol, UnitRange{Int}}
 end
 
 state_layout(sys::LayeredATN) = sys.layout
@@ -253,9 +257,9 @@ end
 
 struct _ForagingParams{G}
     model::ATNModel{G}
-    links::Vector{Tuple{Int,Int}}
+    links::Vector{Tuple{Int, Int}}
     adaptation::Float64
-    pollutant::Union{Nothing,Pollutant}
+    pollutant::Union{Nothing, Pollutant}
     avoidance::Bool
 end
 
@@ -372,7 +376,7 @@ bioenergetic food-web model. Optionally reads `:foraging` efforts when composed 
 function biomass_layer(model::ATNModel; name::Symbol = :biomass)
     S = length(model.mass)
     nn = nnutrients(model.growth)
-    slots = nn > 0 ? Pair{Symbol,Int}[:biomass => S, :nutrients => nn] : Pair{Symbol,Int}[:biomass => S]
+    slots = nn > 0 ? Pair{Symbol, Int}[:biomass => S, :nutrients => nn] : Pair{Symbol, Int}[:biomass => S]
     rw = nn > 0 ? Symbol[:biomass, :nutrients] : Symbol[:biomass]
     return ATNLayer(name, slots, rw, rw, model, _biomass_layer_rhs!; optional_reads = [:foraging])
 end
@@ -389,21 +393,27 @@ Extract the adaptive-foraging replicator layer (`:foraging` slot, one effort per
 Reads `:biomass` and `:foraging`, and optionally reads `:burden` when `avoidance = true` and a
 [`Pollutant`](@ref) is supplied.
 """
-function foraging_layer(model::ATNModel;
-                        adaptation::Real = 1.0,
-                        pollutant::Union{Nothing,Pollutant} = nothing,
-                        avoidance::Bool = false,
-                        name::Symbol = :foraging)
+function foraging_layer(
+        model::ATNModel;
+        adaptation::Real = 1.0,
+        pollutant::Union{Nothing, Pollutant} = nothing,
+        avoidance::Bool = false,
+        name::Symbol = :foraging
+    )
     links = [(c, r) for c in eachindex(model.mass) for r in model.resources[c]]
     params = _ForagingParams(model, links, Float64(adaptation), pollutant, avoidance)
     opt = (avoidance && pollutant !== nothing) ? Symbol[:burden] : Symbol[]
-    return ATNLayer(name, [:foraging => length(links)], [:biomass, :foraging], [:foraging],
-                    params, _foraging_layer_rhs!; optional_reads = opt)
+    return ATNLayer(
+        name, [:foraging => length(links)], [:biomass, :foraging], [:foraging],
+        params, _foraging_layer_rhs!; optional_reads = opt
+    )
 end
 foraging_layer(model::FoodWebModel; kwargs...) = foraging_layer(ATNModel(model); kwargs...)
 foraging_layer(x::ExtendedATN; name::Symbol = :foraging) =
-    foraging_layer(x.base; adaptation = x.adaptation, pollutant = x.pollutant,
-                   avoidance = x.avoidance, name = name)
+    foraging_layer(
+    x.base; adaptation = x.adaptation, pollutant = x.pollutant,
+    avoidance = x.avoidance, name = name
+)
 
 """
     toxicokinetics_layer(model::ATNModel, pollutant::Pollutant; name = :toxicokinetics) -> ATNLayer
@@ -417,10 +427,12 @@ Extract the pollutant toxicokinetics and toxic-mortality coupling layer (slots `
 function toxicokinetics_layer(model::ATNModel, pollutant::Pollutant; name::Symbol = :toxicokinetics)
     S = length(model.mass)
     params = _ToxicokineticsParams(model, pollutant)
-    return ATNLayer(name, [:environment => 1, :burden => S],
-                    [:biomass, :environment, :burden],
-                    [:biomass, :environment, :burden],
-                    params, _toxicokinetics_layer_rhs!; optional_reads = [:foraging])
+    return ATNLayer(
+        name, [:environment => 1, :burden => S],
+        [:biomass, :environment, :burden],
+        [:biomass, :environment, :burden],
+        params, _toxicokinetics_layer_rhs!; optional_reads = [:foraging]
+    )
 end
 toxicokinetics_layer(model::FoodWebModel, pollutant::Pollutant; name::Symbol = :toxicokinetics) =
     toxicokinetics_layer(ATNModel(model), pollutant; name = name)
@@ -479,12 +491,14 @@ the layer owns no state slots and reads/writes `:biomass` as an open port so it 
 with any [`biomass_layer`](@ref) via [`⊕`](@ref); pass `nspecies` to own a standalone
 `:biomass => nspecies` slot.
 """
-function stage_cannibalism_layer(juvenile_idx::Int, adult_idx::Int, kappa::Real;
-                                 r_base::Real = 1.0,
-                                 maturation_rate::Real = 0.0,
-                                 adult_mortality::Real = 0.0,
-                                 nspecies::Union{Nothing,Int} = nothing,
-                                 name::Symbol = :stage_cannibalism)
+function stage_cannibalism_layer(
+        juvenile_idx::Int, adult_idx::Int, kappa::Real;
+        r_base::Real = 1.0,
+        maturation_rate::Real = 0.0,
+        adult_mortality::Real = 0.0,
+        nspecies::Union{Nothing, Int} = nothing,
+        name::Symbol = :stage_cannibalism
+    )
     juvenile_idx >= 1 || throw(ArgumentError("juvenile_idx must be >= 1, got $juvenile_idx"))
     adult_idx >= 1 || throw(ArgumentError("adult_idx must be >= 1, got $adult_idx"))
     juvenile_idx != adult_idx ||
@@ -495,16 +509,18 @@ function stage_cannibalism_layer(juvenile_idx::Int, adult_idx::Int, kappa::Real;
         throw(ArgumentError("maturation_rate must be nonnegative, got $maturation_rate"))
     adult_mortality >= 0 ||
         throw(ArgumentError("adult_mortality must be nonnegative, got $adult_mortality"))
-    slots = Pair{Symbol,Int}[]
+    slots = Pair{Symbol, Int}[]
     if nspecies !== nothing
         req = max(juvenile_idx, adult_idx)
         nspecies >= req ||
             throw(ArgumentError("nspecies must be >= max(juvenile_idx, adult_idx) = $req, got $nspecies"))
         push!(slots, :biomass => nspecies)
     end
-    params = _StageCannibalismParams(juvenile_idx, adult_idx, Float64(kappa),
-                                     Float64(r_base), Float64(maturation_rate),
-                                     Float64(adult_mortality))
+    params = _StageCannibalismParams(
+        juvenile_idx, adult_idx, Float64(kappa),
+        Float64(r_base), Float64(maturation_rate),
+        Float64(adult_mortality)
+    )
     return ATNLayer(name, slots, [:biomass], [:biomass], params, _stage_cannibalism_rhs!)
 end
 
@@ -544,21 +560,25 @@ produces humped overcompensatory recruitment peaking at ``B_i^* = K (\\beta - 1)
 (`nspecies = nothing`) the layer reads/writes `:biomass` as an open port for composition via
 [`⊕`](@ref); pass `nspecies` to own a standalone `:biomass => nspecies` slot.
 """
-function shepherd_recruitment_layer(species_idx::Int, alpha::Real, K::Real, beta::Real;
-                                    nspecies::Union{Nothing,Int} = nothing,
-                                    name::Symbol = :shepherd_recruitment)
+function shepherd_recruitment_layer(
+        species_idx::Int, alpha::Real, K::Real, beta::Real;
+        nspecies::Union{Nothing, Int} = nothing,
+        name::Symbol = :shepherd_recruitment
+    )
     species_idx >= 1 || throw(ArgumentError("species_idx must be >= 1, got $species_idx"))
     alpha >= 0 || throw(ArgumentError("alpha must be nonnegative, got $alpha"))
     K > 0 || throw(ArgumentError("K must be positive, got $K"))
     beta > 0 || throw(ArgumentError("beta must be positive, got $beta"))
-    slots = Pair{Symbol,Int}[]
+    slots = Pair{Symbol, Int}[]
     if nspecies !== nothing
         nspecies >= species_idx ||
             throw(ArgumentError("nspecies must be >= species_idx = $species_idx, got $nspecies"))
         push!(slots, :biomass => nspecies)
     end
-    params = _ShepherdRecruitmentParams(species_idx, Float64(alpha), Float64(K),
-                                        Float64(beta))
+    params = _ShepherdRecruitmentParams(
+        species_idx, Float64(alpha), Float64(K),
+        Float64(beta)
+    )
     return ATNLayer(name, slots, [:biomass], [:biomass], params, _shepherd_recruitment_rhs!)
 end
 
@@ -607,12 +627,14 @@ and `overlap = 1` gives full encounter (e.g., brackish-lagoon salinity refuge fo
 layer reads/writes `:biomass` as an open port for composition via [`⊕`](@ref); pass
 `nspecies` to own a standalone `:biomass => nspecies` slot.
 """
-function spatial_refuge_layer(predator_idx::Int, prey_idx::Int, attack_rate::Real,
-                              overlap::Real;
-                              handling_time::Real = 0.0,
-                              efficiency::Real = 0.5,
-                              nspecies::Union{Nothing,Int} = nothing,
-                              name::Symbol = :spatial_refuge)
+function spatial_refuge_layer(
+        predator_idx::Int, prey_idx::Int, attack_rate::Real,
+        overlap::Real;
+        handling_time::Real = 0.0,
+        efficiency::Real = 0.5,
+        nspecies::Union{Nothing, Int} = nothing,
+        name::Symbol = :spatial_refuge
+    )
     predator_idx >= 1 || throw(ArgumentError("predator_idx must be >= 1, got $predator_idx"))
     prey_idx >= 1 || throw(ArgumentError("prey_idx must be >= 1, got $prey_idx"))
     predator_idx != prey_idx ||
@@ -623,16 +645,18 @@ function spatial_refuge_layer(predator_idx::Int, prey_idx::Int, attack_rate::Rea
         throw(ArgumentError("handling_time must be nonnegative, got $handling_time"))
     0 <= efficiency <= 1 ||
         throw(ArgumentError("efficiency must lie in [0, 1], got $efficiency"))
-    slots = Pair{Symbol,Int}[]
+    slots = Pair{Symbol, Int}[]
     if nspecies !== nothing
         req = max(predator_idx, prey_idx)
         nspecies >= req ||
             throw(ArgumentError("nspecies must be >= max(predator_idx, prey_idx) = $req, got $nspecies"))
         push!(slots, :biomass => nspecies)
     end
-    params = _SpatialRefugeParams(predator_idx, prey_idx, Float64(attack_rate),
-                                  Float64(overlap), Float64(handling_time),
-                                  Float64(efficiency))
+    params = _SpatialRefugeParams(
+        predator_idx, prey_idx, Float64(attack_rate),
+        Float64(overlap), Float64(handling_time),
+        Float64(efficiency)
+    )
     return ATNLayer(name, slots, [:biomass], [:biomass], params, _spatial_refuge_rhs!)
 end
 
@@ -647,7 +671,7 @@ layout, merging identical slot names (checking dimension agreement). Preserves f
 slot ordering; throws `DimensionMismatch` if two layers declare the same slot with conflicting
 dimensions.
 """
-function compose_layers(items::Union{ATNLayer,LayeredATN}...; name::Symbol = :extended_atn)
+function compose_layers(items::Union{ATNLayer, LayeredATN}...; name::Symbol = :extended_atn)
     isempty(items) && throw(ArgumentError("compose_layers requires at least one ATNLayer"))
     flat = ATNLayer[]
     for item in items
@@ -657,8 +681,8 @@ function compose_layers(items::Union{ATNLayer,LayeredATN}...; name::Symbol = :ex
             append!(flat, item.layers)
         end
     end
-    slots = Pair{Symbol,Int}[]
-    dims = Dict{Symbol,Int}()
+    slots = Pair{Symbol, Int}[]
+    dims = Dict{Symbol, Int}()
     for layer in flat
         for (slot, dim) in layer.slots
             if haskey(dims, slot)
@@ -679,7 +703,7 @@ end
 Associative additive composition of [`ATNLayer`](@ref)s and/or [`LayeredATN`](@ref)s, shorthand
 for [`compose_layers`](@ref)`(l1, l2)`.
 """
-⊕(a::Union{ATNLayer,LayeredATN}, b::Union{ATNLayer,LayeredATN}) = compose_layers(a, b)
+⊕(a::Union{ATNLayer, LayeredATN}, b::Union{ATNLayer, LayeredATN}) = compose_layers(a, b)
 
 function LayeredATN(x::ExtendedATN; name::Symbol = :extended_atn)
     layers = ATNLayer[biomass_layer(x)]
@@ -762,8 +786,10 @@ and the merged slot layout `layout::Dict{Symbol,UnitRange{Int}}`.
 When `clamp_nonneg = true` (the default), state entries are clamped to be nonnegative at each
 stage and step. The final step size is shortened if needed so `t[end] == Float64(t1)`.
 """
-function simulate(layered::LayeredATN, u0::AbstractVector{<:Real},
-                  tspan::Tuple{Real,Real}; dt::Real = 0.05, clamp_nonneg::Bool = true)
+function simulate(
+        layered::LayeredATN, u0::AbstractVector{<:Real},
+        tspan::Tuple{Real, Real}; dt::Real = 0.05, clamp_nonneg::Bool = true
+    )
     isclosed(layered) ||
         throw(ArgumentError("LayeredATN :$(layered.name) is open with unbound required port(s) $(open_ports(layered))"))
     n = nstate(layered)
@@ -791,7 +817,7 @@ function simulate(layered::LayeredATN, u0::AbstractVector{<:Real},
     k4 = Vector{Float64}(undef, n)
     tmp = Vector{Float64}(undef, n)
 
-    tol = 1e-12 * max(dt_f, abs(t1 - t0), 1.0)
+    tol = 1.0e-12 * max(dt_f, abs(t1 - t0), 1.0)
     t = t0
     while t < t1 - tol
         h = (t + dt_f >= t1 - tol) ? (t1 - t) : dt_f

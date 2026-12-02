@@ -56,12 +56,16 @@ to the lightest species (`ω = ω0 (m/m₁)^−0.25`, `ρ = ρ0 (m/m₁)^−0.25
 `γ` for every species. The defaults are illustrative, chosen so that a pulse is absorbed over a
 few hundred time units of a scaled ATN; they are not fitted to any chemical.
 """
-function allometric_pollutant(model::ATNModel; ω0::Real = 0.2, ρ0::Real = 0.005, γ::Real = 1.0,
-                              assimilation::Real = 1.0, decay::Real = 1e-3, load::Real = 1.0, peak::Real = 500.0,
-                              width::Real = 50.0)
+function allometric_pollutant(
+        model::ATNModel; ω0::Real = 0.2, ρ0::Real = 0.005, γ::Real = 1.0,
+        assimilation::Real = 1.0, decay::Real = 1.0e-3, load::Real = 1.0, peak::Real = 500.0,
+        width::Real = 50.0
+    )
     s = (model.mass ./ minimum(model.mass)) .^ -0.25
-    return Pollutant(; uptake = ω0 .* s, depuration = ρ0 .* s, sensitivity = fill(Float64(γ), length(s)),
-                     assimilation = assimilation, decay = decay, load = load, peak = peak, width = width)
+    return Pollutant(;
+        uptake = ω0 .* s, depuration = ρ0 .* s, sensitivity = fill(Float64(γ), length(s)),
+        assimilation = assimilation, decay = decay, load = load, peak = peak, width = width
+    )
 end
 
 """
@@ -88,13 +92,15 @@ Build initial states with [`initial_state`](@ref).
 """
 struct ExtendedATN{G}
     base::ATNModel{G}
-    links::Vector{Tuple{Int,Int}}
+    links::Vector{Tuple{Int, Int}}
     adaptation::Float64
-    pollutant::Union{Nothing,Pollutant}
+    pollutant::Union{Nothing, Pollutant}
     avoidance::Bool
 end
-function ExtendedATN(model::ATNModel; adaptation::Real = 0.0, pollutant::Union{Nothing,Pollutant} = nothing,
-                     avoidance::Bool = false)
+function ExtendedATN(
+        model::ATNModel; adaptation::Real = 0.0, pollutant::Union{Nothing, Pollutant} = nothing,
+        avoidance::Bool = false
+    )
     links = [(c, r) for c in eachindex(model.mass) for r in model.resources[c]]
     return ExtendedATN(model, links, Float64(adaptation), pollutant, avoidance)
 end
@@ -184,7 +190,7 @@ function extended_rhs!(du, u, x::ExtendedATN, t)
             if pol !== nothing
                 du[i] -= pol.sensitivity[i] * max(u[ie + 1 + i], z)
                 du[ie + 1 + i] += pol.uptake[i] * max(u[ie + 1], z) * u[i] -
-                                  (pol.depuration[i] + mort) * u[ie + 1 + i]
+                    (pol.depuration[i] + mort) * u[ie + 1 + i]
             end
         else
             du[i] = zero(eltype(du))
@@ -208,8 +214,10 @@ throws an error rather than returning a partial solution. `alg` is any OrdinaryD
 (large `adaptation`) makes the system stiff, where an implicit solver such as `Rodas5P()` is
 needed.
 """
-function simulate(x::ExtendedATN, u0::AbstractVector, tspan; saveat = Float64[], reltol::Real = 1e-8,
-                  abstol::Real = 1e-10, alg = Tsit5())
+function simulate(
+        x::ExtendedATN, u0::AbstractVector, tspan; saveat = Float64[], reltol::Real = 1.0e-8,
+        abstol::Real = 1.0e-10, alg = Tsit5()
+    )
     y = ExtendedATN(copy(x.base), x.links, x.adaptation, x.pollutant, x.avoidance)
     m = y.base
     S, _, _, ie = offsets(y)
@@ -222,13 +230,18 @@ function simulate(x::ExtendedATN, u0::AbstractVector, tspan; saveat = Float64[],
                 y.pollutant === nothing || (integ.u[ie + 1 + i] = 0.0)
             end
         end
+        return
     end
     stops = y.pollutant === nothing ? Float64[] : [y.pollutant.peak]
-    sol = SciMLBase.solve(to_ode_problem(y, u0, tspan), alg;
-                          callback = DiscreteCallback((u, t, i) -> dying(u), extinguish!), saveat = saveat,
-                          reltol = reltol, abstol = abstol, tstops = stops)
+    sol = SciMLBase.solve(
+        to_ode_problem(y, u0, tspan), alg;
+        callback = DiscreteCallback((u, t, i) -> dying(u), extinguish!), saveat = saveat,
+        reltol = reltol, abstol = abstol, tstops = stops
+    )
     SciMLBase.successful_retcode(sol) ||
-        error("the integration of the extended ATN stopped early (retcode $(sol.retcode)); the survivors " *
-              "are not defined")
+        error(
+        "the integration of the extended ATN stopped early (retcode $(sol.retcode)); the survivors " *
+            "are not defined"
+    )
     return sol, y
 end

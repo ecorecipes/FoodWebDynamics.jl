@@ -17,6 +17,7 @@ function draw_web(rng; S = 30, nbasal = 8)
         web, _ = lmatrix_web(mass; nbasal = nbasal)
         all(c -> any(web.A[c, :]), (nbasal + 1):S) && return web, mass
     end
+    return
 end
 
 # Settle one web with adaptation rate G, then apply each load. Returns (initial, persisting...).
@@ -28,8 +29,10 @@ function sweep_web(seed, G, avoid, loads)
     pre, settled = simulate(x0, initial_state(x0, 0.5 .+ rand(rng, 30)), (0.0, 2000.0); saveat = [2000.0])
     n0 = count(settled.base.alive)
     after_counts = map(loads) do L
-        x = ExtendedATN(settled.base; adaptation = G, avoidance = avoid,
-                        pollutant = allometric_pollutant(settled.base; load = L))
+        x = ExtendedATN(
+            settled.base; adaptation = G, avoidance = avoid,
+            pollutant = allometric_pollutant(settled.base; load = L)
+        )
         u = initial_state(x, pre.u[end][1:30])
         G > 0 && (u[31:(30 + length(x.links))] .= pre.u[end][31:(30 + length(x.links))])
         _, after = simulate(x, u, (0.0, 3000.0); saveat = [3000.0])
@@ -42,9 +45,11 @@ const LOADS = [0.0, 0.002, 0.005, 0.01, 0.02, 0.05]
 const RATES = [0.1, 0.3, 1.0, 3.0, 10.0, 30.0]
 const WEBS = 1:6
 
-configs = vcat([("fixed", 0.0, false)],
-               [("adaptive", G, false) for G in RATES],
-               [("avoiding", G, true) for G in RATES])
+configs = vcat(
+    [("fixed", 0.0, false)],
+    [("adaptive", G, false) for G in RATES],
+    [("avoiding", G, true) for G in RATES]
+)
 jobs = [(c, w) for c in configs for w in WEBS]
 out = Vector{Any}(undef, length(jobs))
 t0 = time()
