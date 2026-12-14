@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Niche Webs, Assembly &amp; Management · FoodWebDynamics.jl</title><meta name="title" content="Niche Webs, Assembly &amp; Management · FoodWebDynamics.jl"/><meta property="og:title" content="Niche Webs, Assembly &amp; Management · FoodWebDynamics.jl"/><meta property="twitter:title" content="Niche Webs, Assembly &amp; Management · FoodWebDynamics.jl"/><meta name="description" content="Documentation for FoodWebDynamics.jl."/><meta property="og:description" content="Documentation for FoodWebDynamics.jl."/><meta property="twitter:description" content="Documentation for FoodWebDynamics.jl."/><meta property="og:url" content="https://ecorecipes.github.io/FoodWebDynamics.jl/tutorials/00_niche_webs_assembly_and_management/"/><meta property="twitter:url" content="https://ecorecipes.github.io/FoodWebDynamics.jl/tutorials/00_niche_webs_assembly_and_management/"/><link rel="canonical" href="https://ecorecipes.github.io/FoodWebDynamics.jl/tutorials/00_niche_webs_assembly_and_management/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">FoodWebDynamics.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Tutorials</span><ul><li class="is-active"><a class="tocitem" href>Niche Webs, Assembly &amp; Management</a><ul class="internal"><li><a class="tocitem" href="#Overview"><span>Overview</span></a></li><li><a class="tocitem" href="#Setup"><span>Setup</span></a></li><li><a class="tocitem" href="#1.-Generating-a-niche-model-food-web"><span>1. Generating a niche-model food web</span></a></li><li><a class="tocitem" href="#2.-Bioenergetic-community-assembly-and-analytic-Jacobian"><span>2. Bioenergetic community assembly and analytic Jacobian</span></a></li><li><a class="tocitem" href="#3.-Management-actions-and-decision-analysis-under-uncertainty"><span>3. Management actions and decision analysis under uncertainty</span></a></li><li><a class="tocitem" href="#References"><span>References</span></a></li></ul></li><li><a class="tocitem" href="../01_pollution/">Pollution &amp; Adaptive Foraging</a></li></ul></li><li><a class="tocitem" href="../../api/">API Reference</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Tutorials</a></li><li class="is-active"><a href>Niche Webs, Assembly &amp; Management</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Niche Webs, Assembly &amp; Management</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/FoodWebDynamics.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/FoodWebDynamics.jl/blob/main/docs/src/tutorials/00_niche_webs_assembly_and_management.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Niche-webs,-community-assembly,-Jacobian-stability,-and-management-decisions"><a class="docs-heading-anchor" href="#Niche-webs,-community-assembly,-Jacobian-stability,-and-management-decisions">Niche webs, community assembly, Jacobian stability, and management decisions</a><a id="Niche-webs,-community-assembly,-Jacobian-stability,-and-management-decisions-1"></a><a class="docs-heading-anchor-permalink" href="#Niche-webs,-community-assembly,-Jacobian-stability,-and-management-decisions" title="Permalink"></a></h1><p>Simon Frost</p><ul><li><a href="#overview">Overview</a></li><li><a href="#setup">Setup</a></li><li><a href="#1-generating-a-niche-model-food-web">1. Generating a niche-model food web</a></li><li><a href="#2-bioenergetic-community-assembly-and-analytic-jacobian">2. Bioenergetic community assembly and analytic Jacobian</a><ul><li><a href="#perturbations-via-resiliencecore-community-verbs">Perturbations via <code>ResilienceCore</code> community verbs</a></li></ul></li><li><a href="#3-management-actions-and-decision-analysis-under-uncertainty">3. Management actions and decision analysis under uncertainty</a></li><li><a href="#references">References</a></li></ul><h2 id="Overview"><a class="docs-heading-anchor" href="#Overview">Overview</a><a id="Overview-1"></a><a class="docs-heading-anchor-permalink" href="#Overview" title="Permalink"></a></h2><p>This introductory tutorial walks through the core <code>FoodWebDynamics.jl</code> workflow from network structure to management decisions:</p><ol><li><strong>Niche-model food webs</strong> (<code>niche_model</code>, <code>connectance</code>, <code>isbasal</code>,  <code>trophic_levels</code>);</li><li><strong>Allometric bioenergetic community assembly</strong>  (<code>assemble_community</code>, <code>richness</code>, <code>biomass</code>);</li><li><strong>Analytic Jacobian &amp; resilience diagnostics</strong> (<code>jacobian</code>,  <code>linearise</code>, <code>ResilienceCore.resilience</code>,  <code>ResilienceCore.reactivity</code>, and species removal / mortality presses  via <code>without_species</code> and <code>with_mortality</code>);</li><li><strong>Management actions and decision analysis</strong> (<code>FoodWebScenario</code>,  <code>HarvestEffort</code>, <code>MarineProtectedArea</code>, <code>InvasivePredatorRemoval</code>,  <code>CompositeFoodWebAction</code>, and the <code>DecisionAnalysis.jl</code> extension  <code>foodweb_utility</code>, <code>foodweb_decision_problem</code>, <code>decide</code>, <code>evpi</code>).</li></ol><h2 id="Setup"><a class="docs-heading-anchor" href="#Setup">Setup</a><a id="Setup-1"></a><a class="docs-heading-anchor-permalink" href="#Setup" title="Permalink"></a></h2><pre><code class="language-julia hljs">using FoodWebDynamics
+using DecisionAnalysis
+using EcologicalInterfaces
+using ResilienceCore
+using LinearAlgebra
+using Plots
+using Printf
+using Random: Xoshiro</code></pre><h2 id="1.-Generating-a-niche-model-food-web"><a class="docs-heading-anchor" href="#1.-Generating-a-niche-model-food-web">1. Generating a niche-model food web</a><a id="1.-Generating-a-niche-model-food-web-1"></a><a class="docs-heading-anchor-permalink" href="#1.-Generating-a-niche-model-food-web" title="Permalink"></a></h2><p>The niche model of Williams &amp; Martinez (2000) draws a directed feeding matrix with target richness <span>$S$</span> and expected directed connectance <span>$C$</span>.</p><pre><code class="language-julia hljs">rng = Xoshiro(2026)
+web = niche_model(rng, 20, 0.15)
+tl = trophic_levels(web)
+
+println(&quot;Niche web:&quot;)
+println(&quot;  Richness S        = &quot;, richness(web))
+println(&quot;  Connectance C     = &quot;, round(connectance(web); digits = 3))
+println(&quot;  Basal species     = &quot;, count(isbasal(web)))
+if tl !== nothing
+    println(&quot;  Max trophic level = &quot;, round(maximum(tl); digits = 2))
+end</code></pre><pre><code class="nohighlight hljs">Niche web:
+  Richness S        = 20
+  Connectance C     = 0.105
+  Basal species     = 6
+  Max trophic level = 4.0</code></pre><h2 id="2.-Bioenergetic-community-assembly-and-analytic-Jacobian"><a class="docs-heading-anchor" href="#2.-Bioenergetic-community-assembly-and-analytic-Jacobian">2. Bioenergetic community assembly and analytic Jacobian</a><a id="2.-Bioenergetic-community-assembly-and-analytic-Jacobian-1"></a><a class="docs-heading-anchor-permalink" href="#2.-Bioenergetic-community-assembly-and-analytic-Jacobian" title="Permalink"></a></h2><p><code>assemble_community</code> draws niche webs and allometric exponents, integrates the bioenergetic ODE to equilibrium, polishes the steady state with Newton’s method, and retains communities meeting the survival and coexistence filters of Domínguez-García, Dakos &amp; Kéfi (2019).</p><pre><code class="language-julia hljs">c, attempts = let rng_asm = Xoshiro(1), k = 0, comm = nothing
+    while comm === nothing
+        k += 1
+        comm, _ = assemble_community(rng_asm, 15)
+    end
+    comm, k
+end
+
+J = jacobian(c)
+eigs = eigvals(J)
+λ_dom = maximum(real, eigs)
+op = linearise(c)
+
+@printf &quot;Assembled community in %d attempt(s):\n&quot; attempts
+@printf &quot;  Persisting richness = %d / %d\n&quot; richness(c) c.initial_richness
+@printf &quot;  Total biomass       = %.3f\n&quot; sum(biomass(c))
+@printf &quot;  Dominant Re(λ)      = %.5f\n&quot; λ_dom
+@printf &quot;  Resilience (-Re λ₁) = %.5f\n&quot; ResilienceCore.resilience(op)
+@printf &quot;  Reactivity          = %.5f\n&quot; ResilienceCore.reactivity(op)</code></pre><pre><code class="nohighlight hljs">Assembled community in 7 attempt(s):
+  Persisting richness = 15 / 15
+  Total biomass       = 4.911
+  Dominant Re(λ)      = -0.01074
+  Resilience (-Re λ₁) = 0.01074
+  Reactivity          = 0.86235</code></pre><p>Let’s inspect the eigenvalue spectrum of the analytic Jacobian alongside the trophic-level distribution of persisting species biomass.</p><pre><code class="language-julia hljs">tl_c = trophic_levels(c.model.web; alive = c.model.alive)
+alive_idx = findall(c.model.alive)
+
+p1 = scatter(real.(eigs), imag.(eigs);
+             xlabel = &quot;Re(λ)&quot;, ylabel = &quot;Im(λ)&quot;,
+             title = &quot;Analytic Jacobian spectrum&quot;,
+             color = :steelblue, ms = 5, legend = false)
+vline!(p1, [0.0]; color = :crimson, ls = :dash, lw = 1.5)
+
+p2 = scatter(tl_c[alive_idx], c.B[alive_idx];
+             xlabel = &quot;Trophic level&quot;, ylabel = &quot;Equilibrium biomass&quot;,
+             title = &quot;Persisting species biomass&quot;,
+             color = :forestgreen, ms = 6, legend = false)
+
+plot(p1, p2; layout = (1, 2), size = (860, 340))</code></pre><p><img src="../00_niche_webs_assembly_and_management_files/figure-commonmark/cell-5-output-1.svg" alt/></p><h3 id="Perturbations-via-ResilienceCore-community-verbs"><a class="docs-heading-anchor" href="#Perturbations-via-ResilienceCore-community-verbs">Perturbations via <code>ResilienceCore</code> community verbs</a><a id="Perturbations-via-ResilienceCore-community-verbs-1"></a><a class="docs-heading-anchor-permalink" href="#Perturbations-via-ResilienceCore-community-verbs" title="Permalink"></a></h3><p>A <code>Community</code> implements <code>with_mortality</code> (press perturbation) and <code>without_species</code> (primary extinction), letting us compare how the ecosystem responds to losing a top predator versus a mortality press:</p><pre><code class="language-julia hljs">top_sp = alive_idx[argmax(tl_c[alive_idx])]
+c_pressed = with_mortality(c, fill(1.10, length(c.B)))
+c_removed = without_species(c, top_sp)
+
+@printf &quot;Baseline biomass:                    %.3f (richness = %d)\n&quot; sum(biomass(c)) richness(c)
+@printf &quot;After +10%% mortality press:          %.3f (richness = %d)\n&quot; sum(biomass(c_pressed)) richness(c_pressed)
+@printf &quot;After removing top predator (sp %d): %.3f (richness = %d)\n&quot; top_sp sum(biomass(c_removed)) richness(c_removed)</code></pre><pre><code class="nohighlight hljs">Baseline biomass:                    4.911 (richness = 15)
+After +10% mortality press:          4.897 (richness = 15)
+After removing top predator (sp 14): 4.915 (richness = 14)</code></pre><h2 id="3.-Management-actions-and-decision-analysis-under-uncertainty"><a class="docs-heading-anchor" href="#3.-Management-actions-and-decision-analysis-under-uncertainty">3. Management actions and decision analysis under uncertainty</a><a id="3.-Management-actions-and-decision-analysis-under-uncertainty-1"></a><a class="docs-heading-anchor-permalink" href="#3.-Management-actions-and-decision-analysis-under-uncertainty" title="Permalink"></a></h2><p>Loading <code>DecisionAnalysis.jl</code> activates the <code>FoodWebDynamicsDecisionAnalysisExt</code> extension. We build a 3-trophic-level Allometric Trophic Network (<code>scaled_atn</code>) wrapped in a <code>FoodWebScenario</code> under uncertain basal carrying capacity <span>$K$</span> (low vs. high productivity regime) and metabolic rate <span>$x$</span>, and compare four management policies:</p><ul><li><code>:moratorium</code> (<code>no_intervention</code>)</li><li><code>:cautious</code> (<code>HarvestEffort</code> + <code>MarineProtectedArea</code> via <code>CompositeFoodWebAction</code>)</li><li><code>:intensive</code> (heavy <code>HarvestEffort</code> on consumers)</li><li><code>:remove_top</code> (<code>InvasivePredatorRemoval</code> of the top predator)</li></ul><pre><code class="language-julia hljs">A_chain = Bool[
+    false false false;
+    true  false false;
+    false true  false
+]
+chain_web = FoodWeb(A_chain)
+atn = scaled_atn(chain_web; mass = [1.0, 10.0, 100.0], K = 10.0)
+scen = FoodWebScenario(atn; u0 = [3.0, 1.5, 0.5], tspan = (0.0, 40.0))
+
+# Prior uncertainty spanning low- and high-productivity regimes
+draws = (;
+    K = vcat(fill(2.5, 10), fill(18.0, 10)),
+    x = 0.28 .+ 0.08 .* rand(Xoshiro(7), 20),
+)
+
+actions = [
+    :moratorium =&gt; no_intervention,
+    :cautious =&gt; CompositeFoodWebAction(
+        HarvestEffort(0.06; targets = :consumers, cost_per_unit = 1.0),
+        MarineProtectedArea(0.35; habitat_boost = 1.15, cost = 0.1),
+    ),
+    :intensive =&gt; HarvestEffort(0.45; targets = :consumers, cost_per_unit = 2.0),
+    :remove_top =&gt; InvasivePredatorRemoval(3; removal_fraction = 1.0, cost = 0.2),
+]
+
+u_obj = foodweb_utility(
+    :weighted;
+    weights = (; harvest_yield = 0.4, min_guild_biomass = 4.0, persistence = 6.0),
+    cost_weight = 1.0,
+)
+
+dp = foodweb_decision_problem(
+    scen, actions;
+    draws = draws,
+    utility = u_obj,
+    replicates = 1,
+    seed = 17,
+    baseline = :moratorium,
+)
+
+dec_eu = decide(dp, MaxExpectedUtility())
+dec_mr = decide(dp, MinimaxRegret())
+eu_ests = expected_utility_estimates(dp)
+mr_vals = max_regret(dp)
+v_evpi = evpi(dp)
+
+println(&quot;Expected utility &amp; maximum regret by action:&quot;)
+for (lbl, eu, mr) in zip(action_labels(dp), eu_ests, mr_vals)
+    @printf &quot;  %-12s  E[U] = %7.3f ± %.3f   Max regret = %6.3f\n&quot; string(lbl) eu.value eu.standard_error mr
+end
+println()
+println(&quot;Max-expected-utility choice: &quot;, first_choice(dec_eu))
+println(&quot;Minimax-regret choice:       &quot;, first_choice(dec_mr))
+@printf &quot;Expected Value of Perfect Information (EVPI): %.3f\n&quot; v_evpi</code></pre><pre><code class="nohighlight hljs">Expected utility &amp; maximum regret by action:
+  moratorium    E[U] =  12.298 ± 0.633   Max regret =  8.431
+  cautious      E[U] =  12.980 ± 0.715   Max regret =  7.545
+  intensive     E[U] =  13.389 ± 1.971   Max regret =  5.398
+  remove_top    E[U] =   4.870 ± 0.038   Max regret = 19.096
+
+Max-expected-utility choice: intensive
+Minimax-regret choice:       intensive
+Expected Value of Perfect Information (EVPI): 2.577</code></pre><pre><code class="language-julia hljs">labels = string.(action_labels(dp))
+eu_vals = [e.value for e in eu_ests]
+eu_ses  = [e.standard_error for e in eu_ests]
+
+bar(labels, eu_vals; yerror = eu_ses,
+    color = [:gray60, :steelblue, :darkorange, :firebrick],
+    xlabel = &quot;Management action&quot;, ylabel = &quot;Expected utility&quot;,
+    title = &quot;Food-web management under productivity uncertainty (EVPI = $(round(v_evpi; digits = 2)))&quot;,
+    legend = false)</code></pre><p><img src="../00_niche_webs_assembly_and_management_files/figure-commonmark/cell-8-output-1.svg" alt/></p><p>Because the optimal policy depends on whether the ecosystem is in the low- or high-productivity regime, EVPI is strictly positive — motivating pre-decision monitoring (which can be valued with <code>foodweb_biomass_survey</code> and <code>DecisionAnalysis.evsi</code>).</p><h2 id="References"><a class="docs-heading-anchor" href="#References">References</a><a id="References-1"></a><a class="docs-heading-anchor-permalink" href="#References" title="Permalink"></a></h2><ul><li>Domínguez-García, V., Dakos, V., &amp; Kéfi, S. (2019). Unveiling dimensions of stability in complex ecological networks. <em>PNAS</em>, 116(51), 25714–25720.</li><li>Williams, R. J., &amp; Martinez, N. D. (2000). Simple rules yield complex food webs. <em>Nature</em>, 404, 180–183.</li></ul></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../../">« Home</a><a class="docs-footer-nextpage" href="../01_pollution/">Pollution &amp; Adaptive Foraging »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 14 December 2026 07:16">Monday 14 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
