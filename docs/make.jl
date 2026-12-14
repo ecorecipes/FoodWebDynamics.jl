@@ -29,7 +29,14 @@ makedocs(;
         size_threshold_warn = 250 * 1024,
         size_threshold = 500 * 1024
     ),
-    pages = ["Home" => "index.md", "API Reference" => "api.md"]
+    pages = [
+        "Home" => "index.md",
+        "Tutorials" => [
+            "Niche Webs, Assembly & Management" => "tutorials/00_niche_webs_assembly_and_management.md",
+            "Pollution & Adaptive Foraging" => "tutorials/01_pollution.md",
+        ],
+        "API Reference" => "api.md",
+    ]
 )
 
 if !("--no-deploy" in ARGS) && get(ENV, "CI", "false") == "true"

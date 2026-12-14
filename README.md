@@ -49,6 +49,11 @@ the `FoodWebDynamicsDecisionAnalysisExt` weak-dependency extension (`foodweb_uti
 `foodweb_decision_problem`, and `foodweb_biomass_survey` for biomass-survey EVSI) with
 common random numbers (CRN).
 
+## Vignettes
+
+- [`00_niche_webs_assembly_and_management`](vignettes/00_niche_webs_assembly_and_management/00_niche_webs_assembly_and_management.md) — niche-model webs, bioenergetic community assembly, analytic Jacobian and resilience metrics, and management decision analysis with `DecisionAnalysis.jl`.
+- [`01_pollution`](vignettes/01_pollution/01_pollution.md) — persistent organic pollutants, bioaccumulation, and adaptive foraging in allometric trophic networks.
+
 ## Installation
 
 Not yet registered. Its dependencies EcologicalInterfaces, ResilienceCore and
