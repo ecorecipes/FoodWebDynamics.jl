@@ -247,10 +247,15 @@ function _biomass_layer_rhs!(du, u, layout, m::ATNModel, t)
         l += n
     end
     _plant_growth_layered!(dB, du, u, B, m, m.growth, layout)
+    sink = m.allee_sink
     for i in 1:S
         m.alive[i] || continue
         mort = m.mortality[i] * m.base_mortality[i]
         dB[i] -= (m.metabolism[i] + mort) * B[i]
+        if sink !== nothing && sink.strength[i] > 0.0
+            Bi = max(B[i], z)
+            dB[i] -= sink.strength[i] * Bi / (sink.half_saturation[i] + Bi)
+        end
     end
     return du
 end

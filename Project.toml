@@ -21,6 +21,7 @@ Catalyst = "479239e8-5488-4da2-87a7-35f2df7eef83"
 CausalLoopDiagrams = "a1d5c0e2-9b47-4e3a-8f61-3c2d6b8e7f10"
 CommunityMatrices = "3505f67d-a59f-4cd0-9f89-8c0896458498"
 DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
+EcosystemEnergetics = "d278681e-2e2d-44bd-80fa-2308886f1bfc"
 
 [sources]
 EcologicalInterfaces = {rev = "main", url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
@@ -32,6 +33,7 @@ FoodWebDynamicsCatalystExt = "Catalyst"
 FoodWebDynamicsCausalLoopDiagramsExt = "CausalLoopDiagrams"
 FoodWebDynamicsCommunityMatricesExt = "CommunityMatrices"
 FoodWebDynamicsDecisionAnalysisExt = "DecisionAnalysis"
+FoodWebDynamicsEcosystemEnergeticsExt = "EcosystemEnergetics"
 
 [compat]
 Aqua = "0.8"
@@ -43,6 +45,7 @@ DataFrames = "1.8.3"
 DecisionAnalysis = "0.1"
 DelimitedFiles = "1"
 EcologicalInterfaces = "0.1"
+EcosystemEnergetics = "0.1"
 ForwardDiff = "0.10, 1"
 JET = "0.11, 0.12, 0.13"
 LinearAlgebra = "1"

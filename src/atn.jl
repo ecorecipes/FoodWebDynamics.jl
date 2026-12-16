@@ -59,14 +59,82 @@ nnutrients(::LogisticGrowth) = 0
 nnutrients(g::NutrientGrowth) = length(g.supply)
 
 """
+    AlleeSink(strength, half_saturation)
+    AlleeSink(strength::Real, half_saturation::Real, S::Integer)
+
+Holling type-II density-dependent Allee mortality sink subtracted from each living species'
+biomass dynamics in an [`ATNModel`](@ref):
+
+```math
+-\\frac{a_i B_i}{h_i + B_i},
+```
+
+where `strength[i] = a_i >= 0` is the maximum Allee mortality sink rate and
+`half_saturation[i] = h_i > 0` is the Allee half-saturation biomass threshold. Species with
+`a_i == 0` experience no Allee effect.
+"""
+struct AlleeSink
+    strength::Vector{Float64}
+    half_saturation::Vector{Float64}
+    function AlleeSink(
+            strength::AbstractVector{<:Real},
+            half_saturation::AbstractVector{<:Real}
+        )
+        S = length(strength)
+        (S >= 1 && length(half_saturation) == S) ||
+            throw(ArgumentError("strength and half_saturation must have equal positive length"))
+        a = Float64.(strength)
+        h = Float64.(half_saturation)
+        all(x -> isfinite(x) && x >= 0.0, a) ||
+            throw(ArgumentError("Allee sink strengths must be finite and nonnegative"))
+        all(x -> isfinite(x) && x > 0.0, h) ||
+            throw(ArgumentError("Allee sink half-saturation thresholds must be finite and positive"))
+        return new(a, h)
+    end
+end
+
+AlleeSink(strength::Real, half_saturation::Real, S::Integer) =
+    AlleeSink(fill(Float64(strength), Int(S)), fill(Float64(half_saturation), Int(S)))
+
+Base.copy(s::AlleeSink) = AlleeSink(copy(s.strength), copy(s.half_saturation))
+
+function _normalize_allee_sink(allee_sink, S::Int)::Union{Nothing, AlleeSink}
+    allee_sink === nothing && return nothing
+    if allee_sink isa AlleeSink
+        length(allee_sink.strength) == S ||
+            throw(DimensionMismatch("AlleeSink has $(length(allee_sink.strength)) entries for $S species"))
+        return allee_sink
+    elseif allee_sink isa Tuple{Any, Any}
+        a_raw, h_raw = allee_sink
+        a = a_raw isa Real ? fill(Float64(a_raw), S) : Vector{Float64}(a_raw)
+        h = h_raw isa Real ? fill(Float64(h_raw), S) : Vector{Float64}(h_raw)
+        return AlleeSink(a, h)
+    elseif allee_sink isa NamedTuple
+        a_raw = haskey(allee_sink, :strength) ? allee_sink.strength :
+            (haskey(allee_sink, :a) ? allee_sink.a : throw(ArgumentError("allee_sink NamedTuple must specify `:strength` (or `:a`)")))
+        h_raw = haskey(allee_sink, :half_saturation) ? allee_sink.half_saturation :
+            (haskey(allee_sink, :h) ? allee_sink.h : throw(ArgumentError("allee_sink NamedTuple must specify `:half_saturation` (or `:h`)")))
+        a = a_raw isa Real ? fill(Float64(a_raw), S) : Vector{Float64}(a_raw)
+        h = h_raw isa Real ? fill(Float64(h_raw), S) : Vector{Float64}(h_raw)
+        return AlleeSink(a, h)
+    end
+    throw(ArgumentError("allee_sink must be nothing, an AlleeSink, a (strength, half_saturation) Tuple, or a NamedTuple"))
+end
+
+"""
     ATNModel(web, mass, growth; metabolism, rate, numerator, denominator, half_saturation,
-             hill, efficiency, interference = 0, base_mortality = 0, threshold = 1e-6)
+             hill, efficiency, interference = 0, base_mortality = 0, threshold = 1e-6,
+             allee_sink = nothing)
 
 An allometric trophic network in the general form above. The state is the vector of species
 biomasses, followed by the nutrient concentrations for [`NutrientGrowth`](@ref). Usually built
 with [`scaled_atn`](@ref), [`unscaled_atn`](@ref), [`nutrient_atn`](@ref) or from a
 [`FoodWebModel`](@ref). Mortality multipliers (`mortality`, all one at baseline) scale
 `base_mortality` for press experiments.
+
+An optional density-dependent Allee mortality sink `allee_sink` ([`AlleeSink`](@ref),
+`(strength, half_saturation)` tuple, or `nothing`) subtracts `a_i B_i / (h_i + B_i)` from
+each living species' biomass rate when provided.
 """
 mutable struct ATNModel{G <: PlantGrowth}
     web::FoodWeb
@@ -86,28 +154,51 @@ mutable struct ATNModel{G <: PlantGrowth}
     alive::BitVector
     threshold::Vector{Float64}
     resources::Vector{Vector{Int}}
+    allee_sink::Union{Nothing, AlleeSink}
+end
+
+function ATNModel(
+        web::FoodWeb, mass::Vector{Float64}, basal::BitVector, growth::G,
+        metabolism::Vector{Float64}, base_mortality::Vector{Float64},
+        mortality::Vector{Float64}, rate::Vector{Float64},
+        numerator::Matrix{Float64}, denominator::Matrix{Float64},
+        half_saturation::Vector{Float64}, interference::Vector{Float64},
+        hill::Vector{Float64}, efficiency::Vector{Float64},
+        alive::BitVector, threshold::Vector{Float64},
+        resources::Vector{Vector{Int}},
+    ) where {G <: PlantGrowth}
+    return ATNModel{G}(
+        web, mass, basal, growth, metabolism, base_mortality, mortality, rate,
+        numerator, denominator, half_saturation, interference, hill, efficiency,
+        alive, threshold, resources, nothing
+    )
 end
 
 function ATNModel(
         web::FoodWeb, mass::AbstractVector, growth::PlantGrowth; metabolism, rate, numerator, denominator,
         half_saturation, hill, efficiency, interference = 0.0, base_mortality = 0.0,
-        threshold = 1.0e-6
+        threshold = 1.0e-6, allee_sink = nothing
     )
     S = richness(web)
     asvec(x) = x isa Real ? fill(Float64(x), S) : Vector{Float64}(x)
+    sink = _normalize_allee_sink(allee_sink, S)
     return ATNModel(
         web, Vector{Float64}(mass), isbasal(web), growth, asvec(metabolism), asvec(base_mortality),
         ones(S), asvec(rate), Matrix{Float64}(numerator), Matrix{Float64}(denominator),
         asvec(half_saturation), asvec(interference), asvec(hill), asvec(efficiency), trues(S),
-        asvec(threshold), [findall(web.A[i, :]) for i in 1:S]
+        asvec(threshold), [findall(web.A[i, :]) for i in 1:S], sink
     )
 end
 
-Base.copy(m::ATNModel) = ATNModel(
-    m.web, m.mass, m.basal, m.growth, m.metabolism, m.base_mortality, copy(m.mortality),
-    m.rate, m.numerator, m.denominator, m.half_saturation, m.interference, m.hill,
-    m.efficiency, copy(m.alive), m.threshold, m.resources
-)
+function Base.copy(m::ATNModel)
+    sink = m.allee_sink
+    return ATNModel(
+        m.web, m.mass, m.basal, m.growth, m.metabolism, m.base_mortality, copy(m.mortality),
+        m.rate, m.numerator, m.denominator, m.half_saturation, m.interference, m.hill,
+        m.efficiency, copy(m.alive), m.threshold, m.resources,
+        sink === nothing ? nothing : copy(sink)
+    )
+end
 
 richness(m::ATNModel) = count(m.alive)
 nstate(m::ATNModel) = length(m.mass) + nnutrients(m.growth)
@@ -137,8 +228,18 @@ function atn_rhs!(du, u, m::ATNModel, t)
         end
     end
     plant_growth!(du, u, m, m.growth)
+    sink = m.allee_sink
     for i in 1:S
-        du[i] = m.alive[i] ? du[i] - (m.metabolism[i] + m.mortality[i] * m.base_mortality[i]) * u[i] : zero(eltype(du))
+        if m.alive[i]
+            val = du[i] - (m.metabolism[i] + m.mortality[i] * m.base_mortality[i]) * u[i]
+            if sink !== nothing && sink.strength[i] > 0.0
+                Bi = max(u[i], z)
+                val -= sink.strength[i] * Bi / (sink.half_saturation[i] + Bi)
+            end
+            du[i] = val
+        else
+            du[i] = zero(eltype(du))
+        end
     end
     return du
 end
@@ -336,7 +437,7 @@ function scaled_atn(
         web::FoodWeb; mass::AbstractVector, K::Real = 10.0, x_ratio::Real = 0.314, y::Real = 8.0,
         B0::Real = 0.5, hill::Real = 1.2, interference::Real = 0.8, e_plant::Real = 0.545,
         e_animal::Real = 0.906, competition::Symbol = :independent, plant_metabolism::Bool = true,
-        threshold::Real = 1.0e-6
+        threshold::Real = 1.0e-6, allee_sink = nothing
     )
     S = richness(web)
     basal = basal_masses(web, mass)
@@ -353,7 +454,7 @@ function scaled_atn(
         web, mass, LogisticGrowth(r, fill(Float64(K), S), α); metabolism = x, rate = x .* y,
         numerator = num, denominator = num, half_saturation = B0^hill, hill = hill,
         interference = interference, efficiency = [basal[j] ? e_plant : e_animal for j in 1:S],
-        threshold = threshold
+        threshold = threshold, allee_sink = allee_sink
     )
 end
 
@@ -377,7 +478,7 @@ The functional response is `F = a B^h / (1 + c B_c + Σ a h B^h) / m_c`. The val
 function unscaled_atn(
         web::FoodWeb; mass::AbstractVector, T::Real = 293.15, k0::Real = 40.0, hill::Real = 1.2,
         interference::Real = 0.8, e_plant::Real = 0.545, e_animal::Real = 0.906,
-        competition::Symbol = :independent, threshold::Real = 1.0e-6
+        competition::Symbol = :independent, threshold::Real = 1.0e-6, allee_sink = nothing
     )
     S = richness(web)
     basal = basal_masses(web, mass)
@@ -394,7 +495,8 @@ function unscaled_atn(
     return ATNModel(
         web, mass, LogisticGrowth(r, K, α); metabolism = X, rate = 1 ./ mass, numerator = num,
         denominator = den, half_saturation = 1.0, hill = hill, interference = interference,
-        efficiency = [basal[j] ? e_plant : e_animal for j in 1:S], threshold = threshold
+        efficiency = [basal[j] ? e_plant : e_animal for j in 1:S], threshold = threshold,
+        allee_sink = allee_sink
     )
 end
 
@@ -448,7 +550,7 @@ drawn per community or per link. `R_opt = 100` and the L-matrix's γ = 2 are ATN
 function nutrient_atn(
         rng::AbstractRNG, web::FoodWeb; mass::AbstractVector, nutrients::Integer = 2, T::Real = 293.15,
         Ropt::Real = 100.0, hill::Real = 1.2, turnover::Real = 0.25, e_plant::Real = 0.545,
-        e_animal::Real = 0.906, threshold::Real = 1.0e-6
+        e_animal::Real = 0.906, threshold::Real = 1.0e-6, allee_sink = nothing
     )
     S = richness(web)
     basal = basal_masses(web, mass)
@@ -475,6 +577,7 @@ function nutrient_atn(
     return ATNModel(
         web, mass, NutrientGrowth(r, K, v, supply, turnover); metabolism = X, rate = 1 ./ mass,
         numerator = num, denominator = den, half_saturation = 1.0, hill = hill, interference = c,
-        efficiency = [basal[j] ? e_plant : e_animal for j in 1:S], threshold = threshold
+        efficiency = [basal[j] ? e_plant : e_animal for j in 1:S], threshold = threshold,
+        allee_sink = allee_sink
     )
 end

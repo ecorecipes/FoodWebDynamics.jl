@@ -183,10 +183,15 @@ function extended_rhs!(du, u, x::ExtendedATN, t)
         l += n
     end
     plant_growth!(du, u, m, m.growth)
+    sink = m.allee_sink
     for i in 1:S
         mort = m.mortality[i] * m.base_mortality[i]
         if m.alive[i]
             du[i] -= (m.metabolism[i] + mort) * u[i]
+            if sink !== nothing && sink.strength[i] > 0.0
+                Bi = max(u[i], z)
+                du[i] -= sink.strength[i] * Bi / (sink.half_saturation[i] + Bi)
+            end
             if pol !== nothing
                 du[i] -= pol.sensitivity[i] * max(u[ie + 1 + i], z)
                 du[ie + 1 + i] += pol.uptake[i] * max(u[ie + 1], z) * u[i] -

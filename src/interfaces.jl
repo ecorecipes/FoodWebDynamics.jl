@@ -570,12 +570,14 @@ function _copy_atn_deep(m::ATNModel)
             copy(m.growth.r), copy(m.growth.K), copy(m.growth.v),
             copy(m.growth.supply), m.growth.turnover
         )
+    sink = m.allee_sink
     return ATNModel(
         m.web, copy(m.mass), copy(m.basal), g, copy(m.metabolism),
         copy(m.base_mortality), copy(m.mortality), copy(m.rate),
         copy(m.numerator), copy(m.denominator), copy(m.half_saturation),
         copy(m.interference), copy(m.hill), copy(m.efficiency),
-        copy(m.alive), copy(m.threshold), [copy(r) for r in m.resources]
+        copy(m.alive), copy(m.threshold), [copy(r) for r in m.resources],
+        sink === nothing ? nothing : copy(sink)
     )
 end
 
@@ -744,6 +746,8 @@ function _update_atn_model(m::ATNModel, θ::NamedTuple)
             copyto!(m2.base_mortality, _as_species_vec(v, S))
         elseif k === :threshold
             copyto!(m2.threshold, _as_species_vec(v, S))
+        elseif k === :allee_sink
+            m2.allee_sink = _normalize_allee_sink(v, S)
         else
             throw(ArgumentError("unknown parameter :$k for ATNModel"))
         end
@@ -760,7 +764,7 @@ function _update_atn_model(m::ATNModel, θ::NamedTuple)
         m2.web, m2.mass, m2.basal, new_g, m2.metabolism, m2.base_mortality,
         m2.mortality, m2.rate, m2.numerator, m2.denominator, m2.half_saturation,
         m2.interference, m2.hill, m2.efficiency, m2.alive, m2.threshold,
-        m2.resources
+        m2.resources, m2.allee_sink
     )
 end
 
@@ -1103,7 +1107,7 @@ function _scale_nutrients_or_K(
         m2.web, m2.mass, m2.basal, new_g, m2.metabolism, m2.base_mortality,
         m2.mortality, m2.rate, m2.numerator, m2.denominator, m2.half_saturation,
         m2.interference, m2.hill, m2.efficiency, m2.alive, m2.threshold,
-        m2.resources
+        m2.resources, m2.allee_sink
     )
 end
 

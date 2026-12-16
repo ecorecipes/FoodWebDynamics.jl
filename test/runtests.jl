@@ -11,6 +11,7 @@ using Random: Xoshiro
     include("test_bioenergetic.jl")
     include("test_assembly.jl")
     include("test_atn.jl")
+    include("test_p2_gaps.jl")
     include("test_atnr.jl")
     include("test_extended.jl")
     include("test_layers.jl")

@@ -15,6 +15,7 @@ import CausalLoopDiagrams as CLD
 import CommunityMatrices as CM
 import DecisionAnalysis as DA
 import EcologicalInterfaces as EI
+import EcosystemEnergetics as EE
 import ResilienceCore as RC
 
 @testset "FoodWebDynamics.jl weakdep bridges" begin
@@ -504,5 +505,67 @@ import ResilienceCore as RC
         @test nat_nut.lax == true
         @test :N1 in keys(nat_nut.trophic_map) && nat_nut.trophic_map[:N1] == :N1
         @test :N2 in keys(nat_nut.trophic_map) && nat_nut.trophic_map[:N2] == :N2
+    end
+
+    @testset "5. EcosystemEnergetics bridge (FoodWebDynamicsEcosystemEnergeticsExt)" begin
+        # 1 basal plant + 2 competing herbivores (shared resource)
+        A = Bool[
+            false false false;
+            true false false;
+            true false false
+        ]
+        web = FoodWeb(A)
+        mass = [1.0, 10.0, 12.0]
+        atn = scaled_atn(web; mass = mass, K = 10.0, interference = 0.8)
+        comm, ok = steady_community(atn, [4.0, 1.5, 1.5])
+        @test ok
+        @test richness(comm) == 3
+
+        net = flow_network(comm; names = [:plant, :cons1, :cons2])
+        @test net isa EE.FlowNetwork
+        @test net.names == [:plant, :cons1, :cons2]
+        @test EE.is_balanced(net; atol = 1.0e-3)
+        @test net.flows[1, 2] > 0.0
+        @test net.flows[1, 3] > 0.0
+
+        # Direct EcosystemEnergetics constructors & ENA/Window-of-Vitality dispatch
+        net2 = EE.FlowNetwork(comm; names = [:plant, :cons1, :cons2])
+        @test net2.flows ≈ net.flows
+        ena = EE.ena_metrics(comm; names = [:plant, :cons1, :cons2])
+        @test ena.total_throughflow > 0.0
+        @test ena.trophic.trophic_level[1] ≈ 1.0 atol = 1.0e-10
+        @test ena.trophic.trophic_level[2] ≈ 2.0 atol = 1.0e-10
+        @test ena.trophic.trophic_level[3] ≈ 2.0 atol = 1.0e-10
+
+        wov = EE.window_of_vitality(comm; names = [:plant, :cons1, :cons2])
+        @test wov isa EE.WindowOfVitality
+        @test wov.active_consumers == 2
+        @test wov.channel_entropy > 0.5
+        @test !wov.masked_collapse
+
+        # Extirpating consumer 2 collapses consumer channels (H_channels == 0, masked_collapse)
+        comm_ext = without_species(comm, 3)
+        wov_ext = EE.window_of_vitality(comm_ext; names = [:plant, :cons1, :cons2])
+        @test wov_ext.active_consumers == 1
+        @test wov_ext.extirpated_consumers == [:cons2]
+        @test wov_ext.channel_entropy == 0.0
+        @test wov_ext.channel_collapse
+        @test wov_ext.masked_collapse
+
+        # Trajectory conversion via SciMLBase.ODESolution
+        prob = FoodWebDynamics.to_ode_problem(atn, [4.0, 1.5, 1.5], (0.0, 300.0))
+        sol = FoodWebDynamics.SciMLBase.solve(prob, FoodWebDynamics.Tsit5())
+        net_traj = flow_network(atn, sol; tmin = 200.0, names = [:plant, :cons1, :cons2])
+        @test net_traj isa EE.FlowNetwork
+        @test EE.is_balanced(net_traj; atol = 1.0e-2)
+
+        # Bioenergetic Community conversion
+        fwm = FoodWebModel(web, BioenergeticParameters(), draw_exponents(Xoshiro(11), BioenergeticParameters()))
+        c_bio = assemble_community(fwm; rng = Xoshiro(11))
+        if richness(c_bio) >= 2
+            net_bio = EE.FlowNetwork(c_bio; living_only = true, check_balance = false)
+            @test net_bio isa EE.FlowNetwork
+            @test EE.ena_metrics(net_bio).total_throughflow > 0.0
+        end
     end
 end

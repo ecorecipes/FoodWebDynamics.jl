@@ -47,7 +47,7 @@ export state, present_species, with_mortality, without_species, linearise,
     derivation_events, derivation_ledger, PERTURBATION_STEADY
 export ObservedWeb, read_gateway, trophic_species, relative_masses
 export reaction_network
-export ATNModel, ATNCommunity, PlantGrowth, LogisticGrowth, NutrientGrowth, atn_rhs!,
+export ATNModel, ATNCommunity, AlleeSink, PlantGrowth, LogisticGrowth, NutrientGrowth, atn_rhs!,
     steady_state!, steady_community, scaled_atn, unscaled_atn, nutrient_atn, arrhenius,
     link_strength, lmatrix_web, to_ode_problem
 export Pollutant, release, allometric_pollutant, ExtendedATN, initial_state, extended_rhs!,
@@ -56,7 +56,8 @@ export ATNLayer, LayeredATN, biomass_layer, foraging_layer, toxicokinetics_layer
     stage_cannibalism_layer, shepherd_recruitment_layer, spatial_refuge_layer,
     compose_layers, ⊕, layer_rhs!, layered_rhs!, state_layout, read_ports, write_ports,
     open_ports, isclosed
-export flux_matrix, community_jacobian, sign_diagram, trophic_quotient_naturality
+export flux_matrix, community_jacobian, sign_diagram, trophic_quotient_naturality,
+    flow_network
 export FoodWebScenario, HarvestEffort, InvasivePredatorRemoval, NutrientManagement,
     MarineProtectedArea, PollutantMitigation, FoodWebManagementAction,
     CompositeFoodWebAction
@@ -140,5 +141,22 @@ in the `Polarity` subset order), together with `ambiguous_links`, `fine_diagram`
 `coarsened_diagram`, `lumped_diagram`, `trophic_map`, `groups`, and `comparison`.
 """
 function trophic_quotient_naturality end
+
+"""
+    flow_network(model, u; names = nothing, living_only = false, check_balance = true, balance_atol = 1e-3) -> EcosystemEnergetics.FlowNetwork
+    flow_network(c::Union{Community, ATNCommunity}; kwargs...) -> EcosystemEnergetics.FlowNetwork
+    flow_network(model, sol::SciMLBase.ODESolution; tmin = nothing, kwargs...) -> EcosystemEnergetics.FlowNetwork
+
+Convert an assembled food-web equilibrium (`Community`, `ATNCommunity`, or `(model, u)`) or
+ODE trajectory `(model, sol)` into a mass-balanced `EcosystemEnergetics.FlowNetwork` for
+Ecological Network Analysis (`ena_metrics`, `window_of_vitality`, `mixed_trophic_impact`)
+(requires `using EcosystemEnergetics`).
+
+Feeding flux `Φ_{c, r}` from resource `r` to consumer `c` is placed in `flows[r, c]`,
+unassimilated egestion `(1 - e_r) Φ_{c, r}` and metabolic losses `x_i B_i` enter
+`respirations[i]`, non-predatory mortality and Allee sink losses enter `exports[i]`, and
+basal primary production enters `inputs[i]`.
+"""
+function flow_network end
 
 end
